@@ -2338,5 +2338,265 @@
       "protect deep work 保护深度工作"
     ],
     "tip": "Cal Newport 的概念：无干扰、高专注的工作状态，稀缺且值钱。"
+  },
+  {
+    "w": "moving average",
+    "pos": "n.",
+    "zh": "移动平均线",
+    "ex": "The 20-day moving average often acts as a support level in an uptrend.",
+    "exZh": "在上升趋势中，20 日均线常常起到支撑作用。",
+    "tag": "财经",
+    "phrases": [
+      "moving average line 移动平均线",
+      "below the moving average 跌破均线"
+    ],
+    "tip": "把最近 N 天收盘价平均后连成的线，简称 MA。App 的 K 线工具栏可切换 MA5 / MA10 / MA20。"
+  },
+  {
+    "w": "candlestick",
+    "pos": "n.",
+    "zh": "蜡烛图；K 线",
+    "ex": "Each candlestick shows the open, high, low and close for one day.",
+    "exZh": "每根 K 线记录了一天的开盘价、最高价、最低价和收盘价。",
+    "tag": "财经",
+    "phrases": [
+      "candlestick chart 蜡烛图",
+      "a long red candlestick 一根长阳线"
+    ],
+    "tip": "candle（蜡烛）+ stick（棍）＝蜡烛图；A 股习惯叫 K 线，源自日本米市。"
+  },
+  {
+    "w": "trendline",
+    "pos": "n.",
+    "zh": "趋势线",
+    "ex": "Traders draw a trendline connecting the recent lows to spot support.",
+    "exZh": "交易者会连接近期低点画趋势线，用来寻找支撑。",
+    "tag": "财经",
+    "phrases": [
+      "draw a trendline 画趋势线",
+      "break above the trendline 突破趋势线"
+    ],
+    "tip": "App 的 K 线工具栏点「趋势」，在图上连两个点即可画出趋势线。"
+  },
+  {
+    "w": "peak",
+    "pos": "n.",
+    "zh": "峰值；高点",
+    "ex": "The stock hit a new peak after the earnings report.",
+    "exZh": "财报发布后，这只股票创下新高。",
+    "tag": "财经",
+    "phrases": [
+      "reach a peak 达到峰值",
+      "eight-year peak 八年高点"
+    ],
+    "tip": "peak 本义是山峰的尖顶，形容价格、通胀、利润的最高点。"
+  },
+  {
+    "w": "trough",
+    "pos": "n.",
+    "zh": "谷底；低点",
+    "ex": "The market reached a trough in October and then began to recover.",
+    "exZh": "市场在十月见底，随后开始回升。",
+    "tag": "财经",
+    "phrases": [
+      "hit a trough 触底",
+      "peak-to-trough decline 从高到低的跌幅"
+    ],
+    "tip": "trough 是马槽，也是经济周期的谷底；和 peak 成对记忆。"
+  },
+  {
+    "w": "rebound",
+    "pos": "v./n.",
+    "zh": "反弹",
+    "ex": "The index rebounded by 2% in the afternoon.",
+    "exZh": "该指数下午反弹了 2%。",
+    "tag": "财经",
+    "phrases": [
+      "rebound from a low 从低点反弹",
+      "a technical rebound 技术性反弹"
+    ],
+    "tip": "re（再）+ bound（弹回），像皮球落地后再弹起来。"
+  },
+  {
+    "w": "correction",
+    "pos": "n.",
+    "zh": "回调；调整",
+    "ex": "A 10% correction can be healthy for a market that rose too fast.",
+    "exZh": "对涨得过快的市场来说，10% 的回调可能是健康的。",
+    "tag": "财经",
+    "phrases": [
+      "market correction 市场回调",
+      "sharp correction 大幅调整"
+    ],
+    "tip": "在投资里不是「纠正错误」，而是价格从高点回落一段时间，幅度通常 10% 左右。"
+  },
+  {
+    "w": "overbought",
+    "pos": "adj.",
+    "zh": "超买的",
+    "ex": "After five days of gains, the stock looks overbought.",
+    "exZh": "连涨五天后，这只股票显得超买了。",
+    "tag": "财经",
+    "phrases": [
+      "overbought territory 超买区间",
+      "overbought signal 超买信号"
+    ],
+    "tip": "over（过度）+ bought（买入），短期买得太猛，容易回调；KDJ、RSI 常用它做提示。"
+  },
+  {
+    "w": "oversold",
+    "pos": "adj.",
+    "zh": "超卖的",
+    "ex": "An oversold bounce is often short-lived.",
+    "exZh": "超卖后的反弹往往持续不了太久。",
+    "tag": "财经",
+    "phrases": [
+      "oversold condition 超卖状态",
+      "oversold bounce 超卖反弹"
+    ],
+    "tip": "over（过度）+ sold（卖出），短期卖得太狠；和 overbought 成对记忆。"
+  },
+  {
+    "w": "divergence",
+    "pos": "n.",
+    "zh": "背离",
+    "ex": "Analysts spotted a divergence between price and momentum.",
+    "exZh": "分析师发现价格与动能之间出现背离。",
+    "tag": "财经",
+    "phrases": [
+      "bearish divergence 顶背离",
+      "price-RSI divergence 价格与 RSI 背离"
+    ],
+    "tip": "di-（分开）+ merge（汇合）：本该同步的价格和指标「走岔了」。"
+  },
+  {
+    "w": "indicator",
+    "pos": "n.",
+    "zh": "指标",
+    "ex": "No single indicator tells you everything about the market.",
+    "exZh": "没有任何单一指标能告诉你市场的全部。",
+    "tag": "财经",
+    "phrases": [
+      "technical indicator 技术指标",
+      "leading indicator 先行指标"
+    ],
+    "tip": "来自 indicate（表明）；App 的 K 线支持 BOLL、MACD、KDJ、RSI 四种指标。"
+  },
+  {
+    "w": "oscillator",
+    "pos": "n.",
+    "zh": "摆动指标",
+    "ex": "KDJ and RSI are popular oscillators that move between fixed ranges.",
+    "exZh": "KDJ 和 RSI 是常见的摆动指标，在固定区间内来回摆动。",
+    "tag": "财经",
+    "phrases": [
+      "stochastic oscillator 随机摆动指标",
+      "oscillator indicator 摆动类指标"
+    ],
+    "tip": "来自 oscillate（摆动、振荡）；oscillator 通常在 0 到 100 之间上下摆动。"
+  },
+  {
+    "w": "volume",
+    "pos": "n.",
+    "zh": "成交量",
+    "ex": "A breakout on heavy volume is more trustworthy.",
+    "exZh": "伴随放量的突破更可信。",
+    "tag": "财经",
+    "phrases": [
+      "heavy volume 放量",
+      "trading volume 成交量"
+    ],
+    "tip": "量价关系里出场率最高的词：放量 heavy volume，缩量 light volume。"
+  },
+  {
+    "w": "golden cross",
+    "pos": "n.",
+    "zh": "金叉",
+    "ex": "A golden cross occurs when the short-term average rises above the long-term one.",
+    "exZh": "当短期均线上穿长期均线时，就形成金叉。",
+    "tag": "财经",
+    "phrases": [
+      "golden cross signal 金叉信号",
+      "form a golden cross 形成金叉"
+    ],
+    "tip": "短期线向上穿过长期线＝金叉；MACD 里 DIF 上穿 DEA 也叫金叉。"
+  },
+  {
+    "w": "death cross",
+    "pos": "n.",
+    "zh": "死叉",
+    "ex": "The death cross made some traders cautious.",
+    "exZh": "死叉让一些交易者变得谨慎。",
+    "tag": "财经",
+    "phrases": [
+      "death cross pattern 死叉形态",
+      "confirm a death cross 确认死叉"
+    ],
+    "tip": "短期线向下跌破长期线＝死叉，和金叉（golden cross）相反。"
+  },
+  {
+    "w": "uptrend",
+    "pos": "n.",
+    "zh": "上升趋势",
+    "ex": "In a strong uptrend, pullbacks are usually buying opportunities.",
+    "exZh": "在强劲的上升趋势中，回调通常是买入机会。",
+    "tag": "财经",
+    "phrases": [
+      "stay in an uptrend 保持上升趋势",
+      "uptrend line 上升趋势线"
+    ],
+    "tip": "up（向上）+ trend（趋势）；连续抬高的高点和低点构成上升趋势。"
+  },
+  {
+    "w": "downtrend",
+    "pos": "n.",
+    "zh": "下降趋势",
+    "ex": "Buying in a downtrend is like catching a falling knife.",
+    "exZh": "在下降趋势中抄底，就像空手接飞刀。",
+    "tag": "财经",
+    "phrases": [
+      "break the downtrend 打破下降趋势",
+      "downtrend reversal 下降趋势反转"
+    ],
+    "tip": "down + trend；高点越来越低、低点越来越低，就是下降趋势。"
+  },
+  {
+    "w": "intraday",
+    "pos": "adj.",
+    "zh": "盘中的；日内",
+    "ex": "Intraday swings can be noisy and misleading.",
+    "exZh": "盘中的波动可能嘈杂且具有误导性。",
+    "tag": "财经",
+    "phrases": [
+      "intraday high 盘中高点",
+      "intraday trading 日内交易"
+    ],
+    "tip": "intra-（在……之内）+ day（一天）：一天之内发生的事。"
+  },
+  {
+    "w": "sideways",
+    "pos": "adj.",
+    "zh": "横盘的；横向的",
+    "ex": "The stock has been moving sideways for three months.",
+    "exZh": "这只股票已经横盘三个月了。",
+    "tag": "财经",
+    "phrases": [
+      "trade sideways 横盘整理",
+      "sideways market 横盘市场"
+    ],
+    "tip": "sideways 本义「向旁边」，价格不上不下、左右移动，就是横盘。"
+  },
+  {
+    "w": "range-bound",
+    "pos": "adj.",
+    "zh": "区间震荡的",
+    "ex": "The index stayed range-bound between 3,000 and 3,200 points.",
+    "exZh": "该指数在 3000 到 3200 点之间区间震荡。",
+    "tag": "财经",
+    "phrases": [
+      "range-bound market 区间震荡市场",
+      "remain range-bound 维持区间震荡"
+    ],
+    "tip": "range（区间）+ bound（受限于）：价格被框在一个区间里来回走。"
   }
 ]

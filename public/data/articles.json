@@ -567,6 +567,102 @@
           "zh": "期限；视野"
         }
       ]
+    },
+    {
+      "id": "inflation-returns",
+      "title": "Inflation and Real Returns 通胀如何悄悄吃掉你的收益",
+      "minutes": 3,
+      "paras": [
+        {
+          "en": "Inflation is the rate at which prices rise over time. If your savings earn 2% a year while prices rise 3%, your money grows on paper but shrinks in what it can actually buy. Economists call the difference between your return and inflation the real return.",
+          "zh": "通货膨胀是物价随时间上涨的速度。如果你的存款年收益是 2%，而物价每年上涨 3%，你的钱在账面上变多了，但实际能买到的东西却变少了。经济学家把收益率与通胀率之差称为实际收益率。"
+        },
+        {
+          "en": "This is why keeping everything in cash feels safe but is rarely free. Over many years, even mild inflation adds up: at 3% a year, prices roughly double in about 24 years. The same basket of goods that costs 100 today would cost around 200 then.",
+          "zh": "这就是为什么把钱全部放在现金里虽然感觉安全，却很少没有代价。经过很多年，即使温和的通胀也会累积：按每年 3% 计算，物价大约 24 年就会翻一番。今天花 100 元能买到的一篮子商品，到那时大约要花 200 元。"
+        },
+        {
+          "en": "Investors respond by owning assets that can grow faster than prices, such as stocks, bonds, or funds, depending on their goals and risk tolerance. The lesson is simple: always compare your return with inflation, not with zero.",
+          "zh": "投资者的应对方式是持有能够跑赢物价上涨的资产，比如股票、债券或基金——具体选择取决于目标和风险承受能力。道理很简单：永远拿你的收益率和通胀比，而不是和零比。"
+        }
+      ],
+      "notes": [
+        "the rate at which... 定语从句修饰 rate：……的速度/比率",
+        "on paper 账面上；看起来如此，实际未必",
+        "what it can actually buy 宾语从句，can buy 省略了宾语 what 的重复",
+        "compare A with B 把 A 和 B 比较；compare with 强调对比，compare to 常作「比作」",
+        "risk tolerance 风险承受能力，投资类文章高频搭配"
+      ],
+      "vocab": [
+        {
+          "w": "inflation",
+          "zh": "通货膨胀"
+        },
+        {
+          "w": "prices",
+          "zh": "物价"
+        },
+        {
+          "w": "return",
+          "zh": "收益率"
+        },
+        {
+          "w": "cash",
+          "zh": "现金"
+        },
+        {
+          "w": "bonds",
+          "zh": "债券"
+        }
+      ]
+    },
+    {
+      "id": "diversification",
+      "title": "Why Diversification Matters 为什么不要把鸡蛋放在一个篮子里",
+      "minutes": 3,
+      "paras": [
+        {
+          "en": "Diversification means spreading your money across different investments instead of betting everything on one. If one company or one industry runs into trouble, the rest of your portfolio can help soften the blow.",
+          "zh": "分散投资意味着把钱分散到不同的投资标的里，而不是把全部押在一个上面。如果某家公司或某个行业出了问题，你投资组合里的其他部分可以帮助缓冲冲击。"
+        },
+        {
+          "en": "The key idea is correlation: how closely two investments move together. Two stocks in the same industry often rise and fall at the same time, so holding both adds little protection. Combining assets that respond differently to the economy can reduce swings without giving up much return.",
+          "zh": "核心概念是相关性：两项投资走势的同步程度。同一行业的两只股票往往同涨同跌，同时持有它们几乎起不到保护作用。把对经济反应不同的资产组合在一起，可以在不牺牲太多收益的情况下降低波动。"
+        },
+        {
+          "en": "Diversification cannot prevent losses, and too many overlapping funds can make a portfolio hard to manage. A simple, low-cost index fund already spreads risk across hundreds of companies — which is why it is often the first building block for beginners.",
+          "zh": "分散投资不能防止亏损，而持有太多高度重叠的基金反而会让组合难以管理。一只简单、低成本的指数基金本身就已经把风险分散到数百家公司身上——这也是它常常成为新手第一块基石的原因。"
+        }
+      ],
+      "notes": [
+        "spread A across B 把 A 分散到 B；instead of doing 而不是做某事",
+        "run into trouble 遇到麻烦、陷入困境",
+        "soften the blow 缓冲打击，口语与财经报道都常用",
+        "how closely... 引导宾语从句，closely 修饰 move together 的紧密程度",
+        "without giving up much return 介词短语作方式/条件：不放弃太多收益"
+      ],
+      "vocab": [
+        {
+          "w": "diversification",
+          "zh": "分散投资"
+        },
+        {
+          "w": "portfolio",
+          "zh": "投资组合"
+        },
+        {
+          "w": "correlation",
+          "zh": "相关性"
+        },
+        {
+          "w": "swings",
+          "zh": "波动"
+        },
+        {
+          "w": "index fund",
+          "zh": "指数基金"
+        }
+      ]
     }
   ]
 }

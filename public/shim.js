@@ -31,13 +31,25 @@
           )
         : Date.now();
       const num = (s) => (Number.isFinite(parseFloat(s)) ? parseFloat(s) : null);
+      const isIndex = /^(sh000|sz399)/.test(f[2]);
+      const amount = num((f[35] || '').split('/')[2]);
       out.push({
         code: f[2],
         name: f[1].replace(/\s+/g, ''),
         price: num(f[3]),
         prev: num(f[4]),
+        open: num(f[5]),
+        high: num(f[33]),
+        low: num(f[34]),
         change: num(f[31]),
         changePct: num(f[32]),
+        amount,
+        turnover: isIndex ? null : num(f[38]),
+        pe: isIndex ? null : num(f[39]),
+        amplitude: isIndex ? null : num(f[43]),
+        floatCap: isIndex || !f[44] ? null : num(f[44]) * 1e8,
+        totalCap: isIndex || !f[45] ? null : num(f[45]) * 1e8,
+        pb: isIndex ? null : num(f[46]),
         serverTime,
       });
     }
@@ -63,21 +75,35 @@
     } catch (e) {
       const secids = list.map((c) => (c.slice(0, 2) === 'sh' ? '1.' : '0.') + c.slice(2)).join(',');
       const r = await nativeFetch(
-        `https://push2.eastmoney.com/api/qt/ulist.np/get?secids=${secids}&fields=f2,f3,f4,f12,f14,f18&fltt=2`,
+        `https://push2.eastmoney.com/api/qt/ulist.np/get?secids=${secids}&fields=f2,f3,f4,f5,f6,f7,f8,f9,f12,f13,f14,f15,f16,f17,f18,f20,f21,f23&fltt=2`,
         { cache: 'no-store', signal }
       );
       const j = await r.json();
       const diff = (j.data && j.data.diff) || [];
       return json(
-        diff.map((d) => ({
-          code: d.f12,
-          name: d.f14,
-          price: typeof d.f2 === 'number' ? d.f2 : null,
-          prev: typeof d.f18 === 'number' ? d.f18 : null,
-          change: typeof d.f4 === 'number' ? d.f4 : null,
-          changePct: typeof d.f3 === 'number' ? d.f3 : null,
-          serverTime: Date.now(),
-        }))
+        diff.map((d) => {
+          const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+          const code = (Number(d.f13) === 1 ? 'sh' : 'sz') + d.f12;
+          return {
+            code,
+            name: d.f14,
+            price: n(d.f2),
+            prev: n(d.f18),
+            open: n(d.f17),
+            high: n(d.f15),
+            low: n(d.f16),
+            change: n(d.f4),
+            changePct: n(d.f3),
+            amount: n(d.f6),
+            turnover: n(d.f8),
+            pe: n(d.f9),
+            amplitude: n(d.f7),
+            totalCap: n(d.f20),
+            floatCap: n(d.f21),
+            pb: n(d.f23),
+            serverTime: Date.now(),
+          };
+        })
       );
     }
   }
@@ -110,7 +136,7 @@
 
   // ---- 每日推荐：东方财富全市场排行（热门 / 机会）----
   const EAST_FS = 'm:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23';
-  const EAST_FIELDS = 'f2,f3,f4,f5,f6,f8,f9,f10,f12,f13,f14,f18,f20,f21,f62';
+  const EAST_FIELDS = 'f2,f3,f4,f5,f6,f7,f8,f9,f10,f12,f13,f14,f15,f16,f17,f18,f20,f21,f23,f62';
   const eastNum = (v) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : null);
   const eastShort = (v) => {
     if (v == null || !Number.isFinite(v)) return '--';
@@ -143,14 +169,19 @@
         name: String(d.f14 || '').replace(/\s+/g, ''),
         price: eastNum(d.f2),
         prev: eastNum(d.f18),
+        open: eastNum(d.f17),
+        high: eastNum(d.f15),
+        low: eastNum(d.f16),
         change: eastNum(d.f4),
         changePct: eastNum(d.f3),
         amount: eastNum(d.f6),
+        amplitude: eastNum(d.f7),
         turnover: eastNum(d.f8),
         pe: eastNum(d.f9),
         volumeRatio: eastNum(d.f10),
         totalCap: eastNum(d.f20),
         floatCap: eastNum(d.f21),
+        pb: eastNum(d.f23),
         inflow: eastNum(d.f62),
         serverTime: Date.now(),
       };

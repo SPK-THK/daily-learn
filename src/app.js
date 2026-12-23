@@ -119,6 +119,18 @@
           (v) => v && typeof v.due == "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.due) && v.due <= u,
         ).length;
       } catch {}
+      let wordInfo = "";
+      try {
+        let tq = JSON.parse(localStorage.getItem("dl.english.today") || "null");
+        if (tq && tq.date === u && Array.isArray(tq.queue) && tq.queue.length)
+          wordInfo = `今日队列 ${Math.min(tq.idx || 0, tq.queue.length)}/${tq.queue.length}`;
+      } catch {}
+      if (!wordInfo && due) wordInfo = `待复习 ${due} 词`;
+      let readCount = 0;
+      try {
+        let doneList = JSON.parse(localStorage.getItem("dl.english.readingDone") || "[]");
+        readCount = Array.isArray(doneList) ? doneList.length : 0;
+      } catch {}
       t.innerHTML = `
       <div class="card streak-card">
         <div class="streak-row">
@@ -148,7 +160,17 @@
             return `
             <div class="habit-task ${D ? "done" : ""}" ${D ? "" : `data-goto="${f.tab}" role="button" tabindex="0"`}>
               <span class="dot ${D ? "done" : ""}">${D ? "\u2713" : ""}</span>
-              <div class="task-text"><b>${f.icon} ${f.label}</b><span class="hint">${f.id === "english_words" && due && !D ? `${f.how} · 今日待复习 ${due} 词` : f.how}</span></div>
+              <div class="task-text"><b>${f.icon} ${f.label}</b><span class="hint">${
+                f.id === "english_words"
+                  ? D
+                    ? "今日单词已完成"
+                    : `${f.how}${wordInfo ? " · " + wordInfo : ""}`
+                  : f.id === "english_reading"
+                    ? D
+                      ? `今日已读 · 累计 ${readCount} 篇`
+                      : `${f.how}${readCount ? ` · 累计 ${readCount} 篇` : ""}`
+                    : f.how
+              }</span></div>
               <span class="tag ${D ? "done" : ""}">${D ? "\u5DF2\u5B8C\u6210" : "\u5F85\u5B8C\u6210"}</span>
               ${D ? "" : '<span class="task-chevron" aria-hidden="true">\u203A</span>'}
             </div>`;
@@ -253,7 +275,15 @@
       x = {},
       days = 30,
       idx = [],
-      chartCfg = { type: "candle", ma: { 5: true, 10: true, 20: true }, vol: true, volMa: true, days: 30 },
+      chartCfg = {
+        type: "candle",
+        ma: { 5: true, 10: true, 20: true },
+        vol: true,
+        volMa: true,
+        days: 30,
+        boll: false,
+        ind: "none",
+      },
       drawMode = "none",
       drawings = {},
       fullCode = null,
@@ -286,6 +316,8 @@
           [5, 10, 20].forEach((m) => (chartCfg.ma[m] = saved.ma[m] !== false));
         if (typeof saved.vol === "boolean") chartCfg.vol = saved.vol;
         if (typeof saved.volMa === "boolean") chartCfg.volMa = saved.volMa;
+        if (typeof saved.boll === "boolean") chartCfg.boll = saved.boll;
+        if (["none", "macd", "kdj", "rsi"].includes(saved.ind)) chartCfg.ind = saved.ind;
         if ([5, 30, 60, 120, 250].includes(saved.days)) {
           chartCfg.days = saved.days;
           days = saved.days;
@@ -441,7 +473,7 @@
                 ? B && B.loading
                   ? '<p class="hint k-err">K 线加载中…</p>'
                   : B && B.rows && B.rows.length
-                    ? k(B.rows, $.code, B.days)
+                    ? k(B.rows, $.code, B.days, $)
                     : '<p class="hint k-err">K线获取失败，稍后点击重试</p>'
                 : "";
             list += `
@@ -478,12 +510,92 @@
             : "添加自选股后点击刷新";
       }
       rerenderQuotes = () => b();
-      function k(o, code, d) {
+      function calcInd(rs) {
+        let n = rs.length,
+          closes = rs.map((r) => r.close),
+          boll = { mid: new Array(n).fill(null), up: new Array(n).fill(null), dn: new Array(n).fill(null) },
+          i,
+          j,
+          sum,
+          mean;
+        for (i = 19; i < n; i++) {
+          sum = 0;
+          for (j = i - 19; j <= i; j++) sum += closes[j];
+          mean = sum / 20;
+          let v = 0;
+          for (j = i - 19; j <= i; j++) v += Math.pow(closes[j] - mean, 2);
+          let sd = Math.sqrt(v / 20);
+          boll.mid[i] = mean;
+          boll.up[i] = mean + 2 * sd;
+          boll.dn[i] = mean - 2 * sd;
+        }
+        let ema = (arr, period) => {
+          let k = 2 / (period + 1),
+            out = [],
+            p = arr[0] || 0;
+          for (let t = 0; t < arr.length; t++) {
+            p = t ? arr[t] * k + p * (1 - k) : arr[t];
+            out.push(p);
+          }
+          return out;
+        };
+        let e12 = ema(closes, 12),
+          e26 = ema(closes, 26),
+          dif = closes.map((_, t) => e12[t] - e26[t]),
+          dea = ema(dif, 9),
+          hist = dif.map((v, t) => (v - dea[t]) * 2),
+          macd = { dif, dea, hist };
+        let kArr = [],
+          dArr = [],
+          jArr = [],
+          kPrev = 50,
+          dPrev = 50;
+        for (i = 0; i < n; i++) {
+          let s = Math.max(0, i - 8),
+            hh = -Infinity,
+            ll = Infinity;
+          for (j = s; j <= i; j++) {
+            if (rs[j].high > hh) hh = rs[j].high;
+            if (rs[j].low < ll) ll = rs[j].low;
+          }
+          let rsv = hh === ll ? 50 : ((closes[i] - ll) / (hh - ll)) * 100;
+          let kv = (2 * kPrev + rsv) / 3,
+            dv = (2 * dPrev + kv) / 3;
+          kArr.push(kv);
+          dArr.push(dv);
+          jArr.push(3 * kv - 2 * dv);
+          kPrev = kv;
+          dPrev = dv;
+        }
+        let rsi = new Array(n).fill(null);
+        if (n > 14) {
+          let gain = 0,
+            loss = 0;
+          for (i = 1; i <= 14; i++) {
+            let ch = closes[i] - closes[i - 1];
+            if (ch >= 0) gain += ch;
+            else loss -= ch;
+          }
+          let ag = gain / 14,
+            al = loss / 14;
+          rsi[14] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+          for (i = 15; i < n; i++) {
+            let ch = closes[i] - closes[i - 1];
+            ag = (ag * 13 + (ch > 0 ? ch : 0)) / 14;
+            al = (al * 13 + (ch < 0 ? -ch : 0)) / 14;
+            rsi[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+          }
+        }
+        return { boll, macd, kdj: { k: kArr, d: dArr, j: jArr }, rsi };
+      }
+      function k(o, code, d, quote) {
         let n = o.length,
           cfg = chartCfg,
           hasLines = getLines(code).length > 0,
           pct = ((o[n - 1].close - o[0].close) / o[0].close) * 100,
           tone = pct > 0 ? "up" : pct < 0 ? "down" : "flat",
+          ind = calcInd(o),
+          last = n - 1,
           maLegend = [5, 10, 20]
             .filter((m) => cfg.ma[m] && n >= m)
             .map((m) => {
@@ -503,7 +615,34 @@
                   })
                   .join("")
               : "",
-          legend = maLegend + volLegend;
+          bollLegend =
+            cfg.boll && ind.boll.mid[last] != null
+              ? `<span><i class="boll"></i>BOLL 上 ${ind.boll.up[last].toFixed(2)} 中 ${ind.boll.mid[last].toFixed(2)} 下 ${ind.boll.dn[last].toFixed(2)}</span>`
+              : "",
+          indLegend =
+            cfg.ind === "macd"
+              ? `<span><i class="dif"></i>DIF ${ind.macd.dif[last].toFixed(3)}</span><span><i class="dea"></i>DEA ${ind.macd.dea[last].toFixed(3)}</span><span>MACD ${ind.macd.hist[last].toFixed(3)}</span>`
+              : cfg.ind === "kdj"
+                ? `<span>K ${ind.kdj.k[last].toFixed(1)}</span><span>D ${ind.kdj.d[last].toFixed(1)}</span><span>J ${ind.kdj.j[last].toFixed(1)}</span>`
+                : cfg.ind === "rsi" && ind.rsi[last] != null
+                  ? `<span>RSI(14) ${ind.rsi[last].toFixed(1)}</span>`
+                  : "",
+          legend = maLegend + bollLegend + volLegend + indLegend,
+          qt = quote || {},
+          fnum = (v, digits, suffix) =>
+            v == null || !isFinite(v) ? null : Number(v).toFixed(digits == null ? 2 : digits) + (suffix || ""),
+          detail = [
+            ["今开", fnum(qt.open)],
+            ["最高", fnum(qt.high)],
+            ["最低", fnum(qt.low)],
+            ["昨收", fnum(qt.prev)],
+            ["成交额", qt.amount == null || !isFinite(qt.amount) ? null : shortVol(qt.amount)],
+            ["换手", fnum(qt.turnover, 2, "%")],
+            ["市盈率", fnum(qt.pe, 2)],
+            ["市净率", fnum(qt.pb, 2)],
+            ["振幅", fnum(qt.amplitude, 2, "%")],
+            ["总市值", qt.totalCap == null || !isFinite(qt.totalCap) ? null : shortVol(qt.totalCap)],
+          ].filter((r) => r[1] != null);
         return `
         <div class="k-toolbar">
           <div class="k-group">
@@ -531,6 +670,15 @@
             cfg.vol ? "" : "disabled"
           }>量均</button>
           <div class="k-group">
+            <button class="k-btn k-boll ${cfg.boll ? "active" : ""}" data-act="boll">BOLL</button>
+            ${["macd", "kdj", "rsi"]
+              .map(
+                (id) =>
+                  `<button class="k-btn k-ind ${cfg.ind === id ? "active" : ""}" data-ind="${id}">${id.toUpperCase()}</button>`,
+              )
+              .join("")}
+          </div>
+          <div class="k-group">
             <button class="k-btn k-draw ${drawMode === "trend" ? "active" : ""}" data-draw="trend">趋势</button>
             <button class="k-btn k-draw ${drawMode === "hline" ? "active" : ""}" data-draw="hline">水平</button>
             <button class="k-btn" data-act="clear-lines" ${hasLines ? "" : "disabled"}>清除</button>
@@ -541,7 +689,12 @@
           <button class="k-icon" data-act="reload" title="刷新 K 线">↻</button>
         </div>
         <div class="k-legend">${legend}</div>
-        <div class="k-canvas-wrap" data-code="${code}">
+        ${
+          detail.length
+            ? `<div class="k-detail">${detail.map(([name, val]) => `<span>${name}<b>${val}</b></span>`).join("")}</div>`
+            : ""
+        }
+        <div class="k-canvas-wrap ${cfg.ind !== "none" ? "has-ind" : ""}" data-code="${code}">
           <canvas class="k-canvas" aria-label="K 线图"></canvas>
           <div class="k-tip" hidden></div>
         </div>
@@ -610,12 +763,27 @@
             padR = 56,
             padT = 10,
             padB = 22,
-            volH = chartCfg.vol ? Math.min(72, Math.max(42, H * 0.2)) : 0,
-            gap = chartCfg.vol ? 14 : 0,
-            priceH = H - padT - padB - volH - gap,
+            hasVol = !!chartCfg.vol,
+            hasInd = !!chartCfg.ind && chartCfg.ind !== "none",
+            volH = hasVol ? Math.min(68, Math.max(38, H * 0.16)) : 0,
+            indH = hasInd ? Math.min(86, Math.max(52, H * 0.23)) : 0,
+            gap = 12,
+            priceH = Math.max(
+              56,
+              H - padT - padB - volH - indH - (hasVol ? gap : 0) - (hasInd ? gap : 0),
+            ),
             plotW = W - padL - padR,
             hi = Math.max(...rows.map((r) => r.high)),
             lo = Math.min(...rows.map((r) => r.low));
+          if (chartCfg.boll) {
+            let boll = calcInd(rows).boll;
+            boll.up.forEach((v) => {
+              if (v != null) hi = Math.max(hi, v);
+            });
+            boll.dn.forEach((v) => {
+              if (v != null) lo = Math.min(lo, v);
+            });
+          }
           if (!isFinite(hi) || !isFinite(lo) || hi === lo) {
             hi = lo + 1;
             lo -= 1;
@@ -623,7 +791,8 @@
           let pad = (hi - lo) * 0.06;
           hi += pad;
           lo -= pad;
-          let volTop = padT + priceH + gap,
+          let volTop = padT + priceH + (hasVol ? gap : 0),
+            indTop = volTop + volH + (hasInd ? gap : 0),
             maxV = Math.max(...rows.map((r) => r.volume || 0), 1),
             slot = plotW / rows.length;
           geom = {
@@ -634,6 +803,8 @@
             priceH,
             volTop,
             volH,
+            indTop,
+            indH,
             plotW,
             slot,
             hi,
@@ -718,6 +889,105 @@
             }
           }
 
+          if (chartCfg.ind && chartCfg.ind !== "none") {
+            let ind = calcInd(rows),
+              top = g.indTop,
+              h = g.indH,
+              strokePath = (arr, col, dash, lw, sy) => {
+                ctx.strokeStyle = col;
+                ctx.lineWidth = lw || 1.2;
+                ctx.lineJoin = "round";
+                ctx.setLineDash(dash || []);
+                ctx.beginPath();
+                let started = false;
+                for (let i = 0; i < arr.length; i++) {
+                  if (arr[i] == null || !isFinite(arr[i])) {
+                    started = false;
+                    continue;
+                  }
+                  let xx = g.x(i),
+                    yy = sy(arr[i]);
+                  started ? ctx.lineTo(xx, yy) : (ctx.moveTo(xx, yy), (started = true));
+                }
+                ctx.stroke();
+                ctx.setLineDash([]);
+              };
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(g.padL, top, g.plotW, h);
+            ctx.clip();
+            if (chartCfg.ind === "macd") {
+              let vals = [...ind.macd.dif, ...ind.macd.dea, ...ind.macd.hist],
+                mx = Math.max(...vals.map((v) => Math.abs(v)), 1e-6) * 1.12,
+                mid = top + h / 2,
+                sy = (v) => mid - (v / mx) * (h / 2 - 2);
+              ctx.strokeStyle = colors.line;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(g.padL, Math.round(mid) + 0.5);
+              ctx.lineTo(W - g.padR, Math.round(mid) + 0.5);
+              ctx.stroke();
+              let bw = Math.max(1, Math.min(g.slot * 0.5, 6));
+              ctx.globalAlpha = 0.6;
+              for (let i = 0; i < rows.length; i++) {
+                let v = ind.macd.hist[i],
+                  yy = sy(v);
+                ctx.fillStyle = v >= 0 ? colors.up : colors.down;
+                ctx.fillRect(g.x(i) - bw / 2, Math.min(yy, mid), bw, Math.max(1, Math.abs(yy - mid)));
+              }
+              ctx.globalAlpha = 1;
+              strokePath(ind.macd.dif, colors.text, [], 1.2, sy);
+              strokePath(ind.macd.dea, colors.muted, [4, 3], 1.2, sy);
+              ctx.fillStyle = colors.muted;
+              ctx.textAlign = "left";
+              ctx.textBaseline = "top";
+              ctx.fillText("MACD(12,26,9)", g.padL + 2, top + 2);
+              ctx.textBaseline = "middle";
+            } else if (chartCfg.ind === "kdj") {
+              let all = [...ind.kdj.k, ...ind.kdj.d, ...ind.kdj.j],
+                hi = Math.max(100, ...all),
+                lo = Math.min(0, ...all),
+                sy = (v) => top + ((hi - v) / (hi - lo)) * h;
+              ctx.strokeStyle = colors.line;
+              ctx.lineWidth = 1;
+              ctx.setLineDash([3, 3]);
+              [20, 80].forEach((lv) => {
+                ctx.beginPath();
+                ctx.moveTo(g.padL, Math.round(sy(lv)) + 0.5);
+                ctx.lineTo(W - g.padR, Math.round(sy(lv)) + 0.5);
+                ctx.stroke();
+              });
+              ctx.setLineDash([]);
+              strokePath(ind.kdj.k, colors.text, [], 1.2, sy);
+              strokePath(ind.kdj.d, colors.muted, [4, 3], 1.2, sy);
+              strokePath(ind.kdj.j, colors.ma20, [2, 2], 1, sy);
+              ctx.fillStyle = colors.muted;
+              ctx.textAlign = "left";
+              ctx.textBaseline = "top";
+              ctx.fillText("KDJ(9,3,3)", g.padL + 2, top + 2);
+              ctx.textBaseline = "middle";
+            } else if (chartCfg.ind === "rsi") {
+              let sy = (v) => top + ((100 - Math.max(0, Math.min(100, v))) / 100) * h;
+              ctx.strokeStyle = colors.line;
+              ctx.lineWidth = 1;
+              ctx.setLineDash([3, 3]);
+              [30, 70].forEach((lv) => {
+                ctx.beginPath();
+                ctx.moveTo(g.padL, Math.round(sy(lv)) + 0.5);
+                ctx.lineTo(W - g.padR, Math.round(sy(lv)) + 0.5);
+                ctx.stroke();
+              });
+              ctx.setLineDash([]);
+              strokePath(ind.rsi, colors.text, [], 1.4, sy);
+              ctx.fillStyle = colors.muted;
+              ctx.textAlign = "left";
+              ctx.textBaseline = "top";
+              ctx.fillText("RSI(14)", g.padL + 2, top + 2);
+              ctx.textBaseline = "middle";
+            }
+            ctx.restore();
+          }
+
           if (chartCfg.type === "candle") {
             let bw = Math.max(1, Math.min(g.slot * 0.66, 10));
             for (let i = 0; i < rows.length; i++) {
@@ -768,6 +1038,37 @@
             ctx.stroke();
             ctx.setLineDash([]);
           });
+
+          if (chartCfg.boll) {
+            let boll = calcInd(rows).boll,
+              sy = (v) => g.y(v),
+              strokePath = (arr, col, dash) => {
+                ctx.strokeStyle = col;
+                ctx.lineWidth = 1;
+                ctx.setLineDash(dash || []);
+                ctx.beginPath();
+                let started = false;
+                for (let i = 0; i < arr.length; i++) {
+                  if (arr[i] == null) {
+                    started = false;
+                    continue;
+                  }
+                  let xx = g.x(i),
+                    yy = sy(arr[i]);
+                  started ? ctx.lineTo(xx, yy) : (ctx.moveTo(xx, yy), (started = true));
+                }
+                ctx.stroke();
+                ctx.setLineDash([]);
+              };
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(g.padL, g.padT, g.plotW, g.priceH);
+            ctx.clip();
+            strokePath(boll.up, colors.ma10, []);
+            strokePath(boll.mid, colors.ma20, [4, 3]);
+            strokePath(boll.dn, colors.ma10, []);
+            ctx.restore();
+          }
 
           drawUserLines();
 
@@ -1092,10 +1393,24 @@
           q.forEach((v) => {
             let old = map.get(String(v.code).replace(/^(sh|sz)/, ""));
             if (old) {
-              old.price = v.price;
-              old.prev = v.prev;
-              old.change = v.change;
-              old.changePct = v.changePct;
+              [
+                "price",
+                "prev",
+                "change",
+                "changePct",
+                "open",
+                "high",
+                "low",
+                "amount",
+                "turnover",
+                "pe",
+                "pb",
+                "amplitude",
+                "totalCap",
+                "floatCap",
+              ].forEach((f) => {
+                if (v[f] != null) old[f] = v[f];
+              });
               old.serverTime = v.serverTime;
             }
           });
@@ -1253,6 +1568,15 @@
               b();
             } else if (kt.getAttribute("data-act") === "volma") {
               chartCfg.volMa = !chartCfg.volMa;
+              saveChartCfg();
+              b();
+            } else if (kt.getAttribute("data-act") === "boll") {
+              chartCfg.boll = !chartCfg.boll;
+              saveChartCfg();
+              b();
+            } else if (kt.classList.contains("k-ind")) {
+              let ind = kt.getAttribute("data-ind");
+              chartCfg.ind = chartCfg.ind === ind ? "none" : ind;
               saveChartCfg();
               b();
             } else if (kt.classList.contains("k-draw")) {
@@ -1471,6 +1795,10 @@
   var Pt = "dl.english.progress",
     Ft = "dl.english.today",
     ye = 10,
+    dailyNew = () => {
+      let v = Number(localStorage.getItem("dl.english.dailyNew"));
+      return v === 5 || v === 10 || v === 15 || v === 20 ? v : ye;
+    },
     F = () => {
       let t = new Date();
       return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
@@ -1572,7 +1900,7 @@
       a = JSON.parse(localStorage.getItem(Ft) || "null"),
       w = "words",
       u = -1;
-    (!a || a.date !== F()) && ((a = Bt(l, n, F(), ye)), x());
+    (!a || a.date !== F()) && ((a = Bt(l, n, F(), dailyNew())), x());
     function h() {
       localStorage.setItem(Pt, JSON.stringify(l));
     }
@@ -1605,12 +1933,21 @@
     }
     let q = "",
       f = null,
-      spell = null;
+      spell = null,
+      bkTag = "全部",
+      bkStatus = "全部",
+      qi = mt() % c.length;
     function D() {
       let i = q.trim().toLowerCase(),
-        d = i
-          ? n.filter((o) => o.w.toLowerCase().includes(i) || o.zh.includes(i) || o.tag.includes(i))
-          : n,
+        tagList = ["全部", ...new Set(n.map((o) => o.tag))],
+        stList = ["全部", "未学", "已学", "错词"],
+        d = n.filter((o) => {
+          if (bkTag !== "全部" && o.tag !== bkTag) return false;
+          if (bkStatus === "未学" && l[o.w]) return false;
+          if (bkStatus === "已学" && !l[o.w]) return false;
+          if (bkStatus === "错词" && !(l[o.w] && l[o.w].wrong > 0)) return false;
+          return !i || o.w.toLowerCase().includes(i) || o.zh.includes(i) || o.tag.includes(i);
+        }),
         r = (o) => !!l[o],
         b = (o) => (l[o] ? l[o].box : 0),
         k = f && d.some((o) => o.w === f) ? f : null,
@@ -1624,7 +1961,13 @@
           <input id="bk-q" placeholder="\u641C\u7D22\u5355\u8BCD / \u4E2D\u6587 / \u5206\u7C7B\uFF08\u5982\uFF1A\u725B\u5E02\u3001\u8D22\u7ECF\uFF09" value="${q.replace(/"/g, "&quot;")}" autocomplete="off" />
           ${q ? '<button id="bk-clear" class="btn small ghost">\u6E05\u7A7A</button>' : ""}
         </div>
-        <p class="hint">${i ? `\u5339\u914D ${d.length} \u4E2A` : "\u6309\u8BCD\u5E93\u987A\u5E8F\uFF0C\u6BCF\u5929\u81EA\u52A8\u5B66 10 \u4E2A\u65B0\u8BCD\uFF1B\u8FD9\u91CC\u53EF\u968F\u65F6\u67E5\u9605\u4EFB\u4F55\u8BCD\u3002"}</p>
+        <div class="bank-filters">
+          ${tagList.map((t) => `<button class="filter-chip ${bkTag === t ? "active" : ""}" data-bktag="${t}">${t}</button>`).join("")}
+        </div>
+        <div class="bank-filters">
+          ${stList.map((t) => `<button class="filter-chip ${bkStatus === t ? "active" : ""}" data-bkst="${t}">${t}</button>`).join("")}
+        </div>
+        <p class="hint">${i || bkTag !== "全部" || bkStatus !== "全部" ? `匹配 ${d.length} 个` : `按词库顺序，每天自动学 ${dailyNew()} 个新词；这里可随时查阅任何词。`}</p>
       </div>
       ${
         S
@@ -1679,6 +2022,18 @@
         let o = g.querySelector("#bk-q");
         (o.focus(), o.setSelectionRange(o.value.length, o.value.length));
       });
+      g.querySelectorAll("[data-bktag]").forEach((o) =>
+        o.addEventListener("click", () => {
+          bkTag = o.getAttribute("data-bktag");
+          D();
+        }),
+      );
+      g.querySelectorAll("[data-bkst]").forEach((o) =>
+        o.addEventListener("click", () => {
+          bkStatus = o.getAttribute("data-bkst");
+          D();
+        }),
+      );
       let m = g.querySelector("#bk-clear");
       (m &&
         m.addEventListener("click", () => {
@@ -1714,7 +2069,7 @@
           <h2 class="card-title">错词本 <span class="hint">${rows.length} 词</span></h2>
           ${rows.length ? '<button class="btn small" id="wb-spell">🎧 开始听写</button>' : ""}
         </div>
-        <p class="hint">背单词或听写时答错的词会按次数累积在这里；答对不会自动移除，可手动清空。</p>
+        <p class="hint">背单词或听写答错的词会按次数记在这里；听写答对一次抵消一次错误，归零自动移出，也可手动清空。</p>
         ${
           rows.length
             ? `<div class="wb-list">${rows
@@ -1790,6 +2145,19 @@
       base = base.filter((x) => n.some((o) => o.w === x)).slice(0, 10);
       return base.length ? base : n.slice(0, 10).map((o) => o.w);
     }
+    function spellStats() {
+      try {
+        let s2 = JSON.parse(localStorage.getItem("dl.english.spell.stats") || "{}");
+        return s2 && typeof s2 === "object" ? s2 : {};
+      } catch {
+        return {};
+      }
+    }
+    function saveSpellStats(s2) {
+      try {
+        localStorage.setItem("dl.english.spell.stats", JSON.stringify(s2));
+      } catch {}
+    }
     function spellStart(custom) {
       spell = {
         queue: spellQueue(custom),
@@ -1799,6 +2167,7 @@
         wrong: [],
         answered: null,
         last: "",
+        counted: false,
       };
       w = "spell";
       y();
@@ -1816,6 +2185,12 @@
         ok = spell.score,
         bad = spell.wrong,
         pct = total ? Math.round((ok / total) * 100) : 0;
+      if (!spell.counted) {
+        spell.counted = true;
+        let st = spellStats();
+        st.rounds = (Number(st.rounds) || 0) + 1;
+        saveSpellStats(st);
+      }
       g.innerHTML = `
       <div class="card center">
         <div class="big-emoji">${pct >= 80 ? "🎉" : pct >= 50 ? "💪" : "📚"}</div>
@@ -1831,11 +2206,20 @@
                 .join("")}</div>`
             : '<p class="hint">全部拼对，状态不错！</p>'
         }
-        <div class="row-gap">
-          <button class="btn primary" id="spell-again">再来一轮</button>
-          <button class="btn" id="spell-wrongbook">查看错词本</button>
+        <div class="stack">
+          ${
+            bad.length
+              ? `<button class="btn primary" id="spell-retry">重练错词（${bad.length} 个）</button>`
+              : ""
+          }
+          <div class="row-gap">
+            <button class="btn ${bad.length ? "" : "primary"}" id="spell-again">再来一轮</button>
+            <button class="btn" id="spell-wrongbook">查看错词本</button>
+          </div>
         </div>
       </div>`;
+      let retry = g.querySelector("#spell-retry");
+      retry && retry.addEventListener("click", () => spellStart(bad.slice()));
       g.querySelector("#spell-again").addEventListener("click", () => spellStart());
       g.querySelector("#spell-wrongbook").addEventListener("click", () => {
         w = "wrong";
@@ -1899,14 +2283,24 @@
         let ok = spellNorm(val) === spellNorm(word.w);
         spell.last = val;
         spell.answered = ok ? "ok" : "no";
-        if (ok) spell.score += 1;
-        else {
+        let st = spellStats();
+        st.total = (Number(st.total) || 0) + 1;
+        if (ok) {
+          spell.score += 1;
+          st.correct = (Number(st.correct) || 0) + 1;
+          if (l[word.w] && l[word.w].wrong > 0) {
+            l[word.w].wrong = Math.max(0, l[word.w].wrong - 1);
+            if (!l[word.w].wrong) delete l[word.w].wrong;
+            h();
+          }
+        } else {
           spell.wrong.push(word.w);
           let p = l[word.w] || { box: 0, due: "" };
           p.wrong = (p.wrong || 0) + 1;
           l[word.w] = p;
           h();
         }
+        saveSpellStats(st);
         SpellView();
       }
       submit.addEventListener("click", submitNow);
@@ -1932,11 +2326,38 @@
       }
       if (!fb && input) input.focus();
     }
+    function limitRow() {
+      let cur = dailyNew();
+      return `<div class="daily-new">
+        <span class="hint">每日新词</span>
+        <div class="seg">${[5, 10, 15, 20]
+          .map((v) => `<button type="button" data-new="${v}" class="${v === cur ? "active" : ""}">${v}</button>`)
+          .join("")}</div>
+      </div>`;
+    }
+    function bindLimitRow(root) {
+      root.querySelectorAll("[data-new]").forEach((b) =>
+        b.addEventListener("click", () => {
+          let v = Number(b.getAttribute("data-new"));
+          localStorage.setItem("dl.english.dailyNew", String(v));
+          if (a.idx === 0) {
+            a = Bt(l, n, F(), v);
+            x();
+            $t(`每日新词已设为 ${v} 个`);
+          } else {
+            $t(`每日新词已设为 ${v} 个，明天生效`);
+          }
+          C();
+        }),
+      );
+    }
     function C() {
       if (a.idx >= a.queue.length) {
         L();
         let o = Object.keys(l).length,
-          v = Object.values(l).filter((E) => E.box >= vt).length;
+          v = Object.values(l).filter((E) => E.box >= vt).length,
+          unlearned = n.filter((E) => !l[E.w]),
+          more = Math.min(dailyNew(), unlearned.length);
         g.innerHTML = `
         <div class="card center">
           <div class="big-emoji">\u{1F389}</div>
@@ -1946,13 +2367,33 @@
             <span class="chip">\u5DF2\u6BD5\u4E1A ${v} \u8BCD</span>
           </div>
           <p class="hint">\u660E\u5929\u4F1A\u6309\u9057\u5FD8\u66F2\u7EBF\u5B89\u6392\u590D\u4E60\u3002<br/>\u53EF\u4EE5\u5230\u300C\u8BCD\u5E93\u300D\u968F\u65F6\u67E5\u9605\u4EFB\u4F55\u8BCD\u7684\u642D\u914D\u4E0E\u8BB0\u5FC6\u70B9\u3002</p>
+          ${
+            more
+              ? `<div class="stack"><button class="btn primary" id="words-more">再学 ${more} 个新词</button></div>`
+              : ""
+          }
+          ${limitRow()}
         </div>`;
+        bindLimitRow(g);
+        let moreBtn = g.querySelector("#words-more");
+        moreBtn &&
+          moreBtn.addEventListener("click", () => {
+            let extra = n
+              .filter((E) => !l[E.w])
+              .slice(0, dailyNew())
+              .map((E) => E.w);
+            if (!extra.length) return;
+            a.queue = a.queue.concat(extra);
+            x();
+            C();
+          });
         return;
       }
       let i = n.find((o) => o.w === a.queue[a.idx]),
         d = !l[i.w],
         r = d ? 0 : l[i.w].box;
       g.innerHTML = `
+      ${limitRow()}
       <div class="card flashcard">
         <div class="fc-progress">${a.queue.map((o, v) => `<i class="${v < a.idx ? "done" : v === a.idx ? "cur" : ""}"></i>`).join("")}</div>
         <div class="row-between">
@@ -2012,21 +2453,38 @@
           .forEach((o) => o.addEventListener("click", () => z(o.getAttribute("data-say")))),
         g.querySelector("#wrong").addEventListener("click", () => m(!1)),
         g.querySelector("#right").addEventListener("click", () => m(!0)));
+      bindLimitRow(g);
       function m(o) {
         let v = l[i.w] || { box: 0, due: "" };
         o || (v.wrong = (v.wrong || 0) + 1);
         ((l[i.w] = Object.assign(zt(v.box, o), { wrong: v.wrong || 0 })), h(), (a.idx += 1), x(), C());
       }
     }
+    function readDone() {
+      try {
+        let v = JSON.parse(localStorage.getItem("dl.english.readingDone") || "[]");
+        return Array.isArray(v) ? v : [];
+      } catch {
+        return [];
+      }
+    }
+    function markReadArticle(id) {
+      let list = readDone();
+      if (!list.includes(id)) {
+        list.push(id);
+        localStorage.setItem("dl.english.readingDone", JSON.stringify(list));
+      }
+    }
     function M() {
       if (u >= 0) {
         let d = s[u],
-          r = localStorage.getItem(`dl.english.reading.${F()}`);
+          r = localStorage.getItem(`dl.english.reading.${F()}`),
+          wasRead = readDone().includes(d.id);
         ((g.innerHTML = `
         <div class="card">
           <button class="btn small ghost" id="rd-back">\u2190 \u8FD4\u56DE\u5217\u8868</button>
           <h2 class="card-title">${d.title}</h2>
-          <p class="hint">\u7EA6 ${d.minutes} \u5206\u949F \xB7 \u6BB5\u843D\u5BF9\u7167 + \u8BB2\u89E3</p>
+          <p class="hint">约 ${d.minutes} 分钟 · 段落对照 + 讲解 ${wasRead ? '<span class="tag done">已读</span>' : ""}</p>
           ${d.paras.map((b) => `<p class="rd-en">${b.en}</p><p class="rd-zh hint">${b.zh}</p>`).join("")}
           <div class="notes-block">
             <h4>\u{1F4DD} \u8BED\u6CD5\u4E0E\u8868\u8FBE\u8BB2\u89E3</h4>
@@ -2042,6 +2500,7 @@
           }),
           g.querySelector("#rd-done").addEventListener("click", () => {
             (localStorage.setItem(`dl.english.reading.${F()}`, d.id),
+              markReadArticle(d.id),
               e.dispatchEvent(new CustomEvent("dl:task", { detail: { id: "english_reading" } })),
               M());
           }),
@@ -2051,15 +2510,19 @@
           }));
         return;
       }
-      let i = mt() % s.length;
+      let i = mt() % s.length,
+        doneIds = readDone();
       ((g.innerHTML = `
       <div class="card rd-list">
         <div class="rd-list-head">
           <div>
-            <h2 class="card-title">\u53CC\u8BED\u9605\u8BFB</h2>
-            <p class="hint">\u6BCF\u5929\u4E00\u7BC7\u8D22\u7ECF\u77ED\u6587\uFF0C\u6BB5\u843D\u5BF9\u7167 + \u8BB2\u89E3</p>
+            <h2 class="card-title">双语阅读</h2>
+            <p class="hint">每天一篇财经短文，段落对照 + 讲解 · 已读 ${doneIds.length}/${s.length}</p>
           </div>
-          <span class="tag">${s.length} \u7BC7</span>
+          <div class="rd-head-actions">
+            <span class="tag">${s.length} 篇</span>
+            <button class="btn small" id="rd-random">随机一篇</button>
+          </div>
         </div>
         ${s
           .map(
@@ -2068,7 +2531,8 @@
             <span class="rd-main">
               <span class="rd-top">
                 <b class="rd-title">${d.title}</b>
-                ${r === i ? '<span class="tag rec">\u4ECA\u65E5\u63A8\u8350</span>' : ""}
+                ${r === i ? '<span class="tag rec">今日推荐</span>' : ""}
+                ${doneIds.includes(d.id) ? '<span class="tag done">已读</span>' : ""}
               </span>
               <span class="hint">\u7EA6 ${d.minutes} \u5206\u949F \xB7 ${d.vocab.length} \u4E2A\u8BCD\u6C47</span>
             </span>
@@ -2081,7 +2545,16 @@
           d.addEventListener("click", () => {
             ((u = Number(d.getAttribute("data-open"))), M());
           }),
-        ));
+        ),
+        (() => {
+          let rb = g.querySelector("#rd-random");
+          rb &&
+            rb.addEventListener("click", () => {
+              let pool = s.map((_, idx) => idx).filter((idx) => idx !== i);
+              u = pool.length ? pool[Math.floor(Math.random() * pool.length)] : i;
+              M();
+            });
+        })());
     }
     function I(i) {
       if (i.audio)
@@ -2101,7 +2574,8 @@
       z(i.en);
     }
     function p() {
-      let i = c[mt() % c.length];
+      qi = ((qi % c.length) + c.length) % c.length;
+      let i = c[qi];
       ((g.innerHTML = `
       <div class="card center quote-card">
         <div class="quote-mark" aria-hidden="true">\u201C</div>
@@ -2110,11 +2584,24 @@
         <p class="hint">\u2014\u2014 ${i.who}</p>
         <div class="row-gap quote-actions">
           <button class="btn primary" id="tts-quote">\u{1F50A} \u8DDF\u8BFB</button>
-          ${i.audio ? `<a class="btn" id="dl-quote" href="${i.audio}" download="\u6BCF\u65E5\u4E00\u53E5-${(mt() % c.length) + 1}.mp3">\u2B07\uFE0F \u4E0B\u8F7D\u97F3\u9891</a>` : ""}
+          ${i.audio ? `<a class="btn" id="dl-quote" href="${i.audio}" download="每日一句-${qi + 1}.mp3">\u2B07\uFE0F \u4E0B\u8F7D\u97F3\u9891</a>` : ""}
           <button class="btn" id="copy-quote">\u{1F4CB} \u590D\u5236</button>
+        </div>
+        <div class="quote-nav">
+          <button class="btn small ghost" id="quote-prev">‹ 上一句</button>
+          <span class="hint">${qi + 1} / ${c.length}</span>
+          <button class="btn small ghost" id="quote-next">下一句 ›</button>
         </div>
       </div>`),
         g.querySelector("#tts-quote").addEventListener("click", () => I(i)),
+        g.querySelector("#quote-prev").addEventListener("click", () => {
+          qi = (qi - 1 + c.length) % c.length;
+          p();
+        }),
+        g.querySelector("#quote-next").addEventListener("click", () => {
+          qi = (qi + 1) % c.length;
+          p();
+        }),
         g.querySelector("#copy-quote").addEventListener("click", async () => {
           let d = g.querySelector("#copy-quote"),
             r = await Se(`${i.en}
@@ -2132,7 +2619,7 @@ ${i.zh}
     }),
       // 跨天后回到英语页：重建当日单词队列
       e.addEventListener("dl:show", (i) => {
-        i.detail && i.detail.id === "english" && a.date !== F() && ((a = Bt(l, n, F(), ye)), x(), y());
+        i.detail && i.detail.id === "english" && a.date !== F() && ((a = Bt(l, n, F(), dailyNew())), x(), y());
       }),
       document.addEventListener("keydown", (i) => {
         // 只在英语页可见时响应快捷键，避免在其他 Tab 误触发打分/翻面
@@ -2252,7 +2739,14 @@ ${i.zh}
       u = "\u5168\u90E8",
       h = null,
       x = !1,
-      L = "";
+      L = "",
+      kw = "",
+      saved = [],
+      rc = null;
+    try {
+      let sv = JSON.parse(localStorage.getItem("dl.news.saved") || "[]");
+      if (Array.isArray(sv)) saved = sv.filter((it) => it && it.id && it.title);
+    } catch {}
     function g() {
       try {
         localStorage.setItem(Xt, JSON.stringify({ updatedAt: c, items: s }));
@@ -2266,7 +2760,38 @@ ${i.zh}
       return i ? d : `${p.getMonth() + 1}-${p.getDate()} ${d}`;
     }
     function y() {
-      return s.find((p) => p.id === h) || null;
+      return s.find((p) => p.id === h) || saved.find((p) => p.id === h) || null;
+    }
+    function saveSaved() {
+      try {
+        localStorage.setItem("dl.news.saved", JSON.stringify(saved.slice(0, 200)));
+      } catch {}
+    }
+    function isSaved(id) {
+      return saved.some((p) => p.id === id);
+    }
+    function starItem(p) {
+      let on = isSaved(p.id);
+      return `<button type="button" class="news-star ${on ? "on" : ""}" data-star="${j(p.id)}" title="${on ? "取消收藏" : "收藏"}" aria-label="${on ? "取消收藏" : "收藏"}">${on ? "★" : "☆"}</button>`;
+    }
+    function toggleStar(id) {
+      let idx = saved.findIndex((p) => p.id === id);
+      if (idx >= 0) saved.splice(idx, 1);
+      else {
+        let item = s.find((p) => p.id === id);
+        if (!item) return;
+        saved.unshift({ ...item, content: item.content ? item.content.slice() : [] });
+      }
+      saveSaved();
+      if (h) I();
+      else {
+        let body = t.querySelector("#news-body");
+        if (body) {
+          body.innerHTML = gridHtml();
+          let filters = t.querySelector(".news-filters");
+          if (filters) filters.outerHTML = D();
+        } else I();
+      }
     }
     async function q(p = !1) {
       if (!l) {
@@ -2296,6 +2821,7 @@ ${i.zh}
     async function f(p) {
       ((h = p), (L = ""));
       let i = y();
+      rc = i;
       if ((I(), !(!i || i.content.length))) {
         if (navigator.onLine === !1) {
           ((L = "\u79BB\u7EBF\u72B6\u6001\uFF0C\u5148\u770B\u770B\u6458\u8981"), I());
@@ -2313,6 +2839,11 @@ ${i.zh}
           )
             throw new Error("empty");
           g();
+          let svItem = saved.find((x) => x.id === i.id);
+          if (svItem) {
+            svItem.content = i.content;
+            saveSaved();
+          }
         } catch {
           L = "\u5168\u6587\u52A0\u8F7D\u5931\u8D25\uFF0C\u53EF\u67E5\u770B\u539F\u6587";
         }
@@ -2320,14 +2851,13 @@ ${i.zh}
       }
     }
     function D() {
-      let p = Object.fromEntries(
-        Gt.map((i) => [
-          i,
-          i === "\u5168\u90E8" ? s.length : s.filter((d) => d.category === i).length,
-        ]),
-      );
+      let p = {};
+      Gt.forEach((i) => {
+        p[i] = i === "全部" ? s.length : s.filter((d) => d.category === i).length;
+      });
       return `<div class="news-filters">
       ${Gt.map((i) => `<button class="filter-chip ${i === u ? "active" : ""}" data-cat="${i}">${i}<em>${p[i]}</em></button>`).join("")}
+      <button class="filter-chip ${u === "收藏" ? "active" : ""}" data-cat="收藏">收藏<em>${saved.length}</em></button>
     </div>`;
     }
     function C(p) {
@@ -2335,8 +2865,11 @@ ${i.zh}
       t.innerHTML = `
       <div class="card news-reader">
         <div class="row-between news-reader-top">
-          <button class="btn small ghost" id="news-back">\u2190 \u8FD4\u56DE\u8D44\u8BAF</button>
-          <a class="btn small" href="${j(p.url)}" target="_blank" rel="noopener noreferrer">\u67E5\u770B\u539F\u6587</a>
+          <button class="btn small ghost" id="news-back">← 返回资讯</button>
+          <div class="news-reader-actions">
+            <button type="button" class="btn small ${isSaved(p.id) ? "primary" : ""}" data-star="${j(p.id)}">${isSaved(p.id) ? "★ 已收藏" : "☆ 收藏"}</button>
+            <a class="btn small" href="${j(p.url)}" target="_blank" rel="noopener noreferrer">查看原文</a>
+          </div>
         </div>
         <div class="news-meta">
           <span class="news-time">${j(bt(p.time))}</span>
@@ -2352,61 +2885,109 @@ ${i.zh}
         <p class="hint news-reader-foot">\u5185\u5BB9\u6765\u81EA\u4E1C\u65B9\u8D22\u5BCC 7\xD724 \u5FEB\u8BAF\uFF0C\u4EC5\u4F9B\u5B66\u4E60\u53C2\u8003\u3002</p>
       </div>`;
     }
-    function M() {
-      let p = u === "\u5168\u90E8" ? s : s.filter((d) => d.category === u),
-        i = [];
-      (N() && i.push(`\u66F4\u65B0\u4E8E ${N()}`),
-        l && i.push("\u5237\u65B0\u4E2D\u2026"),
-        a && i.push(a),
-        !c && !l && i.push("\u7B49\u5F85\u52A0\u8F7D"),
-        (t.innerHTML = `
-      <div class="card news-head">
-        <div class="row-between">
-          <div>
-            <h2 class="card-title">\u8D22\u7ECF\u5FEB\u8BAF <span class="news-live">7\xD724</span></h2>
-            <p class="hint">${j(i.join(" \xB7 "))}</p>
-          </div>
-          <button id="news-refresh" class="btn small" ${l ? "disabled" : ""}>\u5237\u65B0</button>
-        </div>
-        ${D()}
-      </div>
-      ${
-        s.length
-          ? `
-        <div class="news-grid">
+    function listSource() {
+      if (u === "收藏") return saved.map((d) => s.find((p) => p.id === d.id) || d);
+      return u === "全部" ? s : s.filter((d) => d.category === u);
+    }
+    function filteredList() {
+      let k = kw.trim().toLowerCase(),
+        base = listSource();
+      if (!k) return base;
+      return base.filter((d) => `${d.title} ${d.digest}`.toLowerCase().includes(k));
+    }
+    function gridHtml() {
+      if (!s.length && !saved.length)
+        return `<div class="card news-empty">
+          <div class="big-emoji">📰</div>
+          <p class="hint">${l ? "正在获取最新快讯…" : j(a || "暂无快讯")}</p>
+          ${l ? "" : '<button class="btn small" data-retry>重试</button>'}
+        </div>`;
+      let p = filteredList();
+      if (!p.length) {
+        let msg = kw.trim()
+          ? "没有匹配的快讯"
+          : u === "收藏"
+            ? "还没有收藏的快讯，点卡片右上角 ☆ 收藏"
+            : "该分类暂无快讯";
+        return `<div class="card news-empty"><p class="hint">${msg}</p></div>`;
+      }
+      return `<div class="news-grid">
           ${p
             .map(
               (d) => `
             <div class="card news-item" data-open="${j(d.id)}" role="button" tabindex="0">
               <div class="news-meta">
                 <span class="news-time">${j(bt(d.time))}</span>
-                <span class="news-src">${j(d.category)} \xB7 \u4E1C\u65B9\u8D22\u5BCC</span>
+                <span class="news-meta-right"><span class="news-src">${j(d.category)} · 东方财富</span>${starItem(d)}</span>
               </div>
               <h3 class="news-title">${j(d.title)}</h3>
               ${d.digest ? `<p class="hint news-digest">${j(d.digest)}</p>` : ""}
-              <span class="news-more">\u9605\u8BFB\u5168\u6587 \u203A</span>
+              <span class="news-more">阅读全文 ›</span>
             </div>`,
             )
             .join("")}
+        </div>`;
+    }
+    function M() {
+      let i = [];
+      (N() && i.push(`更新于 ${N()}`),
+        l && i.push("刷新中…"),
+        a && i.push(a),
+        !c && !l && i.push("等待加载"),
+        (t.innerHTML = `
+      <div class="card news-head">
+        <div class="row-between">
+          <div>
+            <h2 class="card-title">财经快讯 <span class="news-live">7×24</span></h2>
+            <p class="hint">${j(i.join(" · "))}</p>
+          </div>
+          <button id="news-refresh" class="btn small" ${l ? "disabled" : ""}>刷新</button>
         </div>
-        ${p.length ? "" : '<div class="card news-empty"><p class="hint">\u8BE5\u5206\u7C7B\u6682\u65E0\u5FEB\u8BAF</p></div>'}`
-          : `
-        <div class="card news-empty">
-          <div class="big-emoji">\u{1F4F0}</div>
-          <p class="hint">${l ? "\u6B63\u5728\u83B7\u53D6\u6700\u65B0\u5FEB\u8BAF\u2026" : j(a || "\u6682\u65E0\u5FEB\u8BAF")}</p>
-          ${l ? "" : '<button class="btn small" data-retry>\u91CD\u8BD5</button>'}
-        </div>`
-      }
+        <div class="search-box news-search">
+          <input id="news-q" placeholder="搜索快讯标题 / 摘要" value="${j(kw)}" autocomplete="off" />
+          <button id="news-q-clear" class="btn small ghost ${kw ? "" : "hidden"}">清空</button>
+        </div>
+        ${D()}
+      </div>
+      <div id="news-body">${gridHtml()}</div>
     `));
     }
     function I() {
-      let p = y();
-      h && p ? C(p) : ((h = null), M());
+      let p = y() || rc;
+      h && p ? C(p) : ((h = null), (rc = null), M());
     }
+    t.addEventListener("input", (p) => {
+      if (p.target && p.target.id === "news-q") {
+        kw = p.target.value;
+        let body = t.querySelector("#news-body");
+        if (body) body.innerHTML = gridHtml();
+        let clr = t.querySelector("#news-q-clear");
+        if (clr) clr.classList.toggle("hidden", !kw);
+      }
+    });
     (t.addEventListener("click", (p) => {
+      if (p.target.closest("#news-q-clear")) {
+        kw = "";
+        let inp = t.querySelector("#news-q");
+        if (inp) {
+          inp.value = "";
+          inp.focus();
+        }
+        let body = t.querySelector("#news-body");
+        if (body) body.innerHTML = gridHtml();
+        let clr = t.querySelector("#news-q-clear");
+        if (clr) clr.classList.add("hidden");
+        return;
+      }
+      let st = p.target.closest("[data-star]");
+      if (st) {
+        p.stopPropagation();
+        toggleStar(st.getAttribute("data-star"));
+        return;
+      }
       let i = p.target.closest("[data-cat]");
       if (i) {
-        ((u = i.getAttribute("data-cat")), (h = null), I());
+        ((u = i.getAttribute("data-cat")), (h = null), (rc = null), I());
         return;
       }
       let d = p.target.closest("[data-open]");
@@ -2415,13 +2996,14 @@ ${i.zh}
         return;
       }
       if (p.target.closest("#news-back")) {
-        ((h = null), I());
+        ((h = null), (rc = null), I());
         return;
       }
       (p.target.closest("#news-refresh") || p.target.closest("[data-retry]")) && q(!0);
     }),
       t.addEventListener("keydown", (p) => {
         if (p.key !== "Enter" && p.key !== " ") return;
+        if (p.target && p.target.tagName === "INPUT") return;
         let i = p.target.closest("[data-open]");
         i && (p.preventDefault(), f(i.getAttribute("data-open")));
       }),
@@ -2558,6 +3140,9 @@ ${i.zh}
         lessonsDone: a = 0,
         lessonsTotal: w = 0,
         readingDays: u = 0,
+        spellCorrect = 0,
+        spellTotal = 0,
+        spellRounds = 0,
       } = t || {},
       h = Ae(c, l),
       x = qe(n, s, e);
@@ -2578,6 +3163,11 @@ ${i.zh}
       lessonsDone: Math.max(0, Number(a) || 0),
       lessonsTotal: Math.max(0, Number(w) || 0),
       bankTotal: Math.max(0, Number(l) || 0),
+      spellCorrect: Math.max(0, Number(spellCorrect) || 0),
+      spellTotal: Math.max(0, Number(spellTotal) || 0),
+      spellRounds: Math.max(0, Number(spellRounds) || 0),
+      spellRate:
+        Number(spellTotal) > 0 ? Math.round((Number(spellCorrect) / Number(spellTotal)) * 100) : 0,
     };
   }
   var Te = [
@@ -2646,12 +3236,52 @@ ${i.zh}
       target: 5,
     },
     {
-      id: "lessons22",
-      icon: "\u{1F4C8}",
-      title: "\u6295\u8D44\u5165\u95E8",
-      desc: "\u5B66\u5B8C 22 \u8282\u80A1\u7968\u8BFE\u7A0B",
+      id: "lessons26",
+      icon: "📈",
+      title: "投资入门",
+      desc: "学完 26 节股票课程",
       metric: "lessonsDone",
-      target: 22,
+      target: 26,
+    },
+    {
+      id: "streak14",
+      icon: "🗓️",
+      title: "两周连胜",
+      desc: "连续打卡 14 天",
+      metric: "maxStreak",
+      target: 14,
+    },
+    {
+      id: "words100",
+      icon: "📚",
+      title: "词汇百词斩",
+      desc: "学过 100 个单词",
+      metric: "learned",
+      target: 100,
+    },
+    {
+      id: "master50",
+      icon: "🎓",
+      title: "词汇大师",
+      desc: "50 个单词进入第 5 盒",
+      metric: "mastered",
+      target: 50,
+    },
+    {
+      id: "read12",
+      icon: "📖",
+      title: "博览群书",
+      desc: "读完 12 篇双语短文",
+      metric: "readingDays",
+      target: 12,
+    },
+    {
+      id: "spell50",
+      icon: "⌨️",
+      title: "听写小能手",
+      desc: "听写累计答对 50 题",
+      metric: "spellCorrect",
+      target: 50,
     },
   ];
   function ne(t) {
@@ -2675,6 +3305,7 @@ ${i.zh}
         w = X(localStorage.getItem("dl.english.progress")),
         u = X(localStorage.getItem("dl.stock.lessonsDone")),
         h = s.filter((L) => u[L.id]).length,
+        st = X(localStorage.getItem("dl.english.spell.stats")),
         // 注意：Object.keys(localStorage) 拿到的是账号隔离前的原始键，
         // 必须走被拦截的 key()/length 才能看到当前账号的 dl.* 键名。
         x = te(
@@ -2696,6 +3327,9 @@ ${i.zh}
           lessonsDone: h,
           lessonsTotal: s.length,
           readingDays: x,
+          spellCorrect: st.correct || 0,
+          spellTotal: st.total || 0,
+          spellRounds: st.rounds || 0,
         },
         new Date(),
       );
@@ -2787,9 +3421,10 @@ ${i.zh}
       <div class="card foot-card">
         <h2 class="card-title">\u5B66\u4E60\u8DB3\u8FF9</h2>
         <div class="stat-grid">
-          <div class="stat-tile"><b>${a.readingDays}</b><span>\u8BFB\u5B8C\u6587\u7AE0</span></div>
-          <div class="stat-tile"><b>${a.lessonsDone}/${a.lessonsTotal}</b><span>\u80A1\u7968\u8BFE\u7A0B</span></div>
-          <div class="stat-tile"><b>${a.mastered}</b><span>\u6BD5\u4E1A\u5355\u8BCD</span></div>
+          <div class="stat-tile"><b>${a.readingDays}</b><span>读完文章</span></div>
+          <div class="stat-tile"><b>${a.lessonsDone}/${a.lessonsTotal}</b><span>股票课程</span></div>
+          <div class="stat-tile"><b>${a.mastered}</b><span>毕业单词</span></div>
+          <div class="stat-tile"><b>${a.spellTotal ? a.spellRate + "%" : "--"}</b><span>听写正确率</span></div>
         </div>
       </div>
 
@@ -2842,7 +3477,7 @@ ${i.zh}
     let n = Object.keys(t.data).filter((s) => s.startsWith(ie) && typeof t.data[s] == "string");
     return (n.forEach((s) => e.setItem(s, t.data[s])), n.length);
   }
-  var re = "3.9.0";
+  var re = "4.0.0";
   var dt = new EventTarget(),
     St = [
       { id: "today", init: Ct },

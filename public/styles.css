@@ -1307,3 +1307,58 @@ body.k-full-open { overflow: hidden; }
   .q-badge { font-size: 9.5px; padding: 0 4px; margin-left: 4px; }
   .chip-row .chip { font-size: 10.5px; padding: 2px 7px; }
 }
+
+/* ===== v4.0.0：K 线指标、个股详情 ===== */
+.k-detail {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px 8px; margin: 8px 0 2px; padding: 8px 10px;
+  background: var(--surface); border-radius: 10px;
+  font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.k-detail span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.k-detail b { font-size: 12px; color: var(--text); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-canvas-wrap.has-ind { height: 330px; }
+.k-legend i.boll { background: var(--ma10); }
+.k-legend i.dif { background: var(--ma5); }
+.k-legend i.dea { background: repeating-linear-gradient(90deg, var(--ma10) 0 3px, transparent 3px 6px); }
+@media (max-width: 480px) {
+  .k-detail { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .k-detail b { font-size: 11.5px; }
+}
+@media (max-width: 420px) {
+  .k-canvas-wrap.has-ind { height: 300px; }
+}
+
+/* ===== v4.0.0：每日新词、词库筛选、阅读与金句 ===== */
+.daily-new { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: -4px 2px 10px; }
+.daily-new .hint { font-size: 12px; }
+.seg { display: flex; gap: 2px; padding: 2px; background: var(--subnav); border-radius: 9px; }
+.seg button {
+  border: 0; background: transparent; color: var(--muted); font-family: inherit;
+  font-size: 12px; padding: 4px 9px; border-radius: 7px; cursor: pointer;
+}
+.seg button.active { background: var(--card); color: var(--primary); font-weight: 700; box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+.finish-card .daily-new, .card.center .daily-new { justify-content: center; margin: 14px 0 0; }
+.bank-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.rd-head-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.quote-nav { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; }
+.quote-nav .btn.ghost { margin: 0; padding: 6px 10px; }
+.quote-nav .hint { font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* ===== v4.0.0：资讯搜索与收藏 ===== */
+.news-search { margin: 10px 0 2px; }
+.news-meta-right { display: flex; align-items: center; gap: 6px; }
+.news-star {
+  border: 0; background: transparent; color: var(--muted); font-size: 17px; line-height: 1;
+  padding: 2px 3px; cursor: pointer; border-radius: 6px; transition: color .15s, transform .12s;
+}
+.news-star:hover, .news-star.on { color: var(--text); }
+.news-star:active { transform: scale(.9); }
+.news-reader-top { flex-wrap: wrap; }
+.news-reader-actions { display: flex; align-items: center; gap: 8px; }
+
+/* ===== v4.0.0：学习足迹四格 ===== */
+.foot-card .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0; }
+@media (min-width: 520px) {
+  .foot-card .stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
