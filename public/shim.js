@@ -275,6 +275,67 @@
     });
   }
 
+  const minuteNum = (s) => (Number.isFinite(parseFloat(s)) ? parseFloat(s) : null);
+
+  // 分时：腾讯 1 日分时，失败兜底东方财富 trends
+  async function minute(code, signal) {
+    const c = normCodes([code])[0];
+    if (!c) return json({ code, prev: null, points: [] });
+    try {
+      const r = await nativeFetch(
+        `https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=${c}`,
+        { cache: 'no-store', signal }
+      );
+      const j = await r.json();
+      const d = j.data && Object.values(j.data)[0];
+      const rows = (d && d.data && d.data.data) || [];
+      const qt = (d && d.qt && d.qt[c]) || [];
+      const points = rows
+        .map((x) => {
+          const p = String(x).split(' ');
+          return { time: p[0], price: minuteNum(p[1]), volume: minuteNum(p[2]) };
+        })
+        .filter((x) => x.price != null)
+        .slice(0, 241);
+      if (!points.length) throw new Error('分时数据为空');
+      return json({
+        code: c,
+        name: qt[1] || '',
+        price: minuteNum(qt[3]),
+        prev: minuteNum(qt[4]),
+        changePct: minuteNum(qt[32]),
+        date: (d && d.data && d.data.date) || '',
+        points,
+      });
+    } catch (e) {
+      const secid = (c.slice(0, 2) === 'sh' ? '1.' : '0.') + c.slice(2);
+      const r = await nativeFetch(
+        `https://push2his.eastmoney.com/api/qt/stock/trends2/get?secid=${secid}&fields1=f1,f2,f3,f7&fields2=f51,f53,f56&iscr=0&ndays=1`,
+        { cache: 'no-store', signal }
+      );
+      const j = await r.json();
+      const d = j.data || {};
+      const trends = d.trends || [];
+      const points = trends
+        .map((x) => {
+          const p = String(x).split(',');
+          const t = String(p[0] || '').slice(-5);
+          return { time: t.replace(':', ''), price: minuteNum(p[1]), volume: minuteNum(p[2]) };
+        })
+        .filter((x) => x.price != null)
+        .slice(0, 241);
+      return json({
+        code: c,
+        name: d.name || '',
+        price: typeof d.f2 === 'number' ? d.f2 : null,
+        prev: typeof d.preClose === 'number' ? d.preClose : null,
+        changePct: typeof d.f3 === 'number' ? d.f3 : null,
+        date: '',
+        points,
+      });
+    }
+  }
+
   window.fetch = (input, init) => {
     const url = typeof input === 'string' ? input : (input && input.url) || '';
     // 透传 AbortSignal，保证业务侧的请求超时能真正生效
@@ -295,6 +356,10 @@
     if (url.startsWith('/api/quotes')) {
       const u = new URL(url, location.href);
       return quotes((u.searchParams.get('codes') || '').split(','), signal);
+    }
+    if (url.startsWith('/api/minute')) {
+      const u = new URL(url, location.href);
+      return minute(u.searchParams.get('code') || '', signal);
     }
     if (url.startsWith('/api/kline')) {
       const u = new URL(url, location.href);

@@ -291,7 +291,14 @@
       chartApi = null,
       rerenderQuotes = null,
       refreshStock = null,
-      L = null;
+      L = null,
+      idxOpen = null,
+      idxCache = {},
+      idxSeq = 0,
+      mineSort = "default",
+      idxToggle = null,
+      idxReload = null,
+      idxSortToggle = null;
     t.innerHTML = `
     <div class="subnav">
       <button data-view="quotes">\u4ECA\u65E5\u63A8\u8350</button>
@@ -387,6 +394,25 @@
       document.body.classList.remove("k-full-open");
       rerenderQuotes && rerenderQuotes();
     });
+    // 指数分时与自选排序：委托在 pane 根节点，只挂一次
+    t.addEventListener("click", (ev) => {
+      let mr = ev.target.closest("[data-mreload]");
+      if (mr) {
+        ev.stopPropagation();
+        idxReload && idxReload(mr.getAttribute("data-mreload"));
+        return;
+      }
+      let card = ev.target.closest("[data-idx]");
+      if (card) {
+        idxToggle && idxToggle(card.getAttribute("data-idx"));
+        return;
+      }
+      let sortBtn = ev.target.closest("[data-sort]");
+      if (sortBtn) {
+        ev.stopPropagation();
+        idxSortToggle && idxSortToggle(sortBtn.getAttribute("data-sort"));
+      }
+    });
     function M() {
       fullCode = null;
       document.body.classList.remove("k-full-open");
@@ -412,6 +438,20 @@
         <div class="st-mode" id="st-mode">
           <button data-mode="picks" class="${isPicks ? "active" : ""}">今日推荐</button>
           <button data-mode="mine" class="${isPicks ? "" : "active"}">我的自选</button>
+          ${
+            isPicks
+              ? ""
+              : `<span class="st-sort">${[
+                  ["default", "默认"],
+                  ["pct", "涨幅"],
+                  ["amount", "成交额"],
+                ]
+                  .map(
+                    ([id, label]) =>
+                      `<button data-sort="${id}" class="${mineSort === id ? "active" : ""}">${label}</button>`,
+                  )
+                  .join("")}</span>`
+          }
         </div>
         <div id="st-meta" class="hint meta-line">加载中…</div>
         <div id="st-summary" class="chip-row"></div>
@@ -452,8 +492,17 @@
           list = `<p class="hint">${isPicks ? "今日推荐加载中…" : "暂无自选股，请在下方添加（如 sh600519）。"}</p>`;
         } else {
           list = '<div class="q-head"><span>股票</span><span>最新价</span><span>涨跌</span><span></span></div>';
-          let lastGroup = "";
-          c.forEach(($) => {
+          let lastGroup = "",
+            rows =
+              !isPicks && mineSort !== "default"
+                ? [...c].sort((a2, b2) =>
+                    mineSort === "pct"
+                      ? (b2.changePct == null ? -999 : b2.changePct) -
+                        (a2.changePct == null ? -999 : a2.changePct)
+                      : (b2.amount || -1) - (a2.amount || -1),
+                  )
+                : c;
+          rows.forEach(($) => {
             if (isPicks && $.group && $.group !== lastGroup) {
               list += `<div class="q-group">${$.group === "hot" ? "热门" : "机会"}<span>${
                 $.group === "hot" ? "成交额榜" : "资金流入 + 量价"
@@ -1484,7 +1533,14 @@
       async function loadIndex() {
         try {
           let v = await (await S("/api/quotes?codes=sh000001,sz399001,sz399006")).json();
-          idx = Array.isArray(v) ? v : [];
+          // 行情接口返回裸 6 位代码，这里映射回完整代码，供分时请求使用
+          let want = ["sh000001", "sz399001", "sz399006"];
+          idx = Array.isArray(v)
+            ? v.map((q) => {
+                let full = want.find((f2) => f2.slice(2) === String(q.code).replace(/^(sh|sz)/, ""));
+                return full ? { ...q, code: full } : q;
+              })
+            : [];
         } catch {
           idx = [];
         }
@@ -1510,6 +1566,73 @@
         else (s.push(v), y(), m());
         o.value = "";
       }
+      function minuteTime(v) {
+        v = String(v || "");
+        return v.length === 4 ? v.slice(0, 2) + ":" + v.slice(2) : v;
+      }
+      async function loadMinute(code) {
+        let seq = ++idxSeq;
+        try {
+          let v = await (await S(`/api/minute?code=${encodeURIComponent(code)}`, 10000)).json();
+          if (seq !== idxSeq) return;
+          idxCache[code] = v && v.points && v.points.length ? v : { points: [] };
+        } catch {
+          if (seq !== idxSeq) return;
+          idxCache[code] = { points: [] };
+        }
+        renderIdx();
+      }
+      function minuteChart(d, code) {
+        let pts = d.points,
+          n = pts.length,
+          prices = pts.map((p) => p.price);
+        let hi = Math.max(...prices, d.prev == null ? -Infinity : d.prev),
+          lo = Math.min(...prices, d.prev == null ? Infinity : d.prev);
+        if (!isFinite(hi) || hi === lo) {
+          hi = (isFinite(lo) ? lo : 0) + 1;
+          lo = hi - 2;
+        }
+        let pad = (hi - lo) * 0.08;
+        hi += pad;
+        lo -= pad;
+        let W = 320,
+          H = 112,
+          xf = (i) => (n > 1 ? (i / (n - 1)) * W : 0),
+          yf = (v) => H - ((v - lo) / (hi - lo)) * H;
+        let sv = 0,
+          sa = 0,
+          avgPts = [];
+        pts.forEach((p, i) => {
+          let v = p.volume || 0;
+          sv += v;
+          sa += v * p.price;
+          if (sv > 0) avgPts.push(`${xf(i).toFixed(1)},${yf(sa / sv).toFixed(1)}`);
+        });
+        let line = pts.map((p, i) => `${xf(i).toFixed(1)},${yf(p.price).toFixed(1)}`).join(" ");
+        let baseY = d.prev == null ? null : yf(d.prev).toFixed(1);
+        let chg = d.changePct,
+          cls = chg > 0 ? "up" : chg < 0 ? "down" : "flat",
+          pct = chg == null ? "--" : `${chg > 0 ? "+" : ""}${chg.toFixed(2)}%`,
+          val = d.price == null ? "--" : d.price.toFixed(2);
+        return `
+        <div class="m-head">
+          <span class="m-name">${d.name || (idx.find((q) => q.code === code) || {}).name || code} 分时</span>
+          <b class="m-val ${cls}">${val}</b>
+          <span class="m-pct ${cls}">${pct}</span>
+          <button class="k-icon" data-mreload="${code}" title="刷新分时">↻</button>
+        </div>
+        <svg class="m-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="分时图">
+          ${baseY ? `<line class="m-base" x1="0" y1="${baseY}" x2="${W}" y2="${baseY}"/>` : ""}
+          <polyline class="m-avg" points="${avgPts.join(" ")}"/>
+          <polyline class="m-line" points="${line}"/>
+        </svg>
+        <div class="m-meta">
+          <span>均价线（虚线）</span>
+          ${d.prev == null ? "" : `<span>昨收 ${d.prev.toFixed(2)}</span>`}
+          <span>${minuteTime(pts[0].time)} – ${minuteTime(pts[n - 1].time)}</span>
+          ${d.date ? `<span>${d.date.slice(0, 4)}-${d.date.slice(4, 6)}-${d.date.slice(6, 8)}</span>` : ""}
+        </div>`;
+      }
       function renderIdx() {
         let el = r("#st-index");
         if (!el) return;
@@ -1517,15 +1640,55 @@
           el.innerHTML = "";
           return;
         }
-        el.innerHTML = idx
-          .map(($) => {
-            let cls = $.changePct > 0 ? "up" : $.changePct < 0 ? "down" : "flat",
-              pct = $.changePct == null ? "--" : `${$.changePct > 0 ? "+" : ""}${$.changePct.toFixed(2)}%`,
-              val = $.price == null ? "--" : $.price.toFixed(2);
-            return `<div class="idx-card"><span class="idx-name">${$.name}</span><b class="idx-val ${cls}">${val}</b><span class="idx-pct ${cls}">${pct}</span></div>`;
-          })
-          .join("");
+        let chart = "";
+        if (idxOpen) {
+          let d = idxCache[idxOpen];
+          chart = `<div class="m-card" data-mcode="${idxOpen}">${
+            d && d.loading
+              ? '<p class="hint k-err">分时加载中…</p>'
+              : d && d.points && d.points.length
+                ? minuteChart(d, idxOpen)
+                : '<p class="hint k-err">分时获取失败，点击重试</p>'
+          }</div>`;
+        }
+        el.innerHTML =
+          idx
+            .map(($) => {
+              let cls = $.changePct > 0 ? "up" : $.changePct < 0 ? "down" : "flat",
+                pct = $.changePct == null ? "--" : `${$.changePct > 0 ? "+" : ""}${$.changePct.toFixed(2)}%`,
+                val = $.price == null ? "--" : $.price.toFixed(2);
+              return `<div class="idx-card ${idxOpen === $.code ? "open" : ""}" data-idx="${$.code}" role="button" tabindex="0" title="点击查看分时"><span class="idx-name">${$.name}</span><b class="idx-val ${cls}">${val}</b><span class="idx-pct ${cls}">${pct}</span></div>`;
+            })
+            .join("") + chart;
       }
+      idxToggle = (code) => {
+        if (idxOpen === code) {
+          idxOpen = null;
+          renderIdx();
+          return;
+        }
+        idxOpen = code;
+        let d = idxCache[code];
+        if (!d || d.loading || !d.points || !d.points.length) {
+          idxCache[code] = { loading: true };
+          renderIdx();
+          loadMinute(code);
+        } else renderIdx();
+      };
+      idxReload = (code) => {
+        idxCache[code] = { loading: true };
+        renderIdx();
+        loadMinute(code);
+      };
+      idxSortToggle = (v) => {
+        if (v && mineSort !== v) {
+          mineSort = v;
+          document.querySelectorAll("#st-mode [data-sort]").forEach((el) =>
+            el.classList.toggle("active", el.getAttribute("data-sort") === v),
+          );
+          b();
+        }
+      };
       (r("#st-refresh").addEventListener("click", () => m(true, true)),
         r("#st-list").addEventListener("click", async (o) => {
           if (o.target.closest(".q-del")) {
@@ -1919,7 +2082,8 @@
       <button data-view="quote">\u6BCF\u65E5\u4E00\u53E5</button>
       <button data-view="bank">\u8BCD\u5E93</button>
       <button data-view="wrong">\u9519\u8BCD\u672C</button>
-      <button data-view="spell">\u542C\u5199</button>
+      <button data-view="spell">听写</button>
+      <button data-view="quiz">测验</button>
     </div>
     <div id="en-body"></div>
   `;
@@ -1929,11 +2093,24 @@
       (N.querySelectorAll("button").forEach((i) =>
         i.classList.toggle("active", i.getAttribute("data-view") === w),
       ),
-        w === "words" ? C() : w === "reading" ? M() : w === "bank" ? D() : w === "wrong" ? Wb() : w === "spell" ? SpellView() : p());
+        w === "words"
+          ? C()
+          : w === "reading"
+            ? M()
+            : w === "bank"
+              ? D()
+              : w === "wrong"
+                ? Wb()
+                : w === "spell"
+                  ? SpellView()
+                  : w === "quiz"
+                    ? Quiz()
+                    : p());
     }
     let q = "",
       f = null,
       spell = null,
+      quiz = null,
       bkTag = "全部",
       bkStatus = "全部",
       qi = mt() % c.length;
@@ -1997,6 +2174,11 @@
             <h4>\u{1F4A1} \u8BB0\u5FC6\u70B9</h4>
             <p>${S.tip}</p>
           </div>
+          ${
+            l[S.w]
+              ? ""
+              : `<div class="row-gap bk-actions"><button class="btn primary" id="bk-add-today">＋ 加入今日队列</button></div>`
+          }
         </div>`
           : ""
       }
@@ -2050,6 +2232,19 @@
             ((f = f === v ? null : v), D());
           }),
         ));
+      let addBtn = g.querySelector("#bk-add-today");
+      addBtn &&
+        addBtn.addEventListener("click", () => {
+          if (!S) return;
+          if (a.queue.includes(S.w)) {
+            $t("已在今日队列中");
+            return;
+          }
+          a.queue.push(S.w);
+          x();
+          $t(`已加入今日队列：${S.w}`);
+          D();
+        });
     }
     function wbRows() {
       return Object.keys(l)
@@ -2325,6 +2520,170 @@
         } catch {}
       }
       if (!fb && input) input.focus();
+    }
+    function quizStats() {
+      try {
+        let s2 = JSON.parse(localStorage.getItem("dl.english.quiz.stats") || "{}");
+        return s2 && typeof s2 === "object" ? s2 : {};
+      } catch {
+        return {};
+      }
+    }
+    function saveQuizStats(s2) {
+      try {
+        localStorage.setItem("dl.english.quiz.stats", JSON.stringify(s2));
+      } catch {}
+    }
+    function quizStart() {
+      let learned = n.filter((o) => l[o.w]).map((o) => o.w);
+      if (learned.length < 4) learned = n.map((o) => o.w);
+      let qs = spellShuffle(learned)
+        .slice(0, Math.min(10, learned.length))
+        .map((w) => {
+          let correct = n.find((o) => o.w === w);
+          let options = spellShuffle([correct, ...spellShuffle(n.filter((o) => o.w !== w)).slice(0, 3)]);
+          return { w, dir: Math.random() < 0.5 ? "en2zh" : "zh2en", options, a: options.indexOf(correct) };
+        });
+      quiz = { qs, idx: 0, score: 0, wrong: [], answered: null, pick: -1, counted: false };
+      w = "quiz";
+      y();
+    }
+    function Quiz() {
+      if (!quiz) return quizStart();
+      if (quiz.idx >= quiz.qs.length) return quizDone();
+      let q = quiz.qs[quiz.idx],
+        total = quiz.qs.length,
+        fb = quiz.answered,
+        correct = q.options[q.a],
+        prompt = q.dir === "en2zh" ? correct.w : correct.zh,
+        sub = q.dir === "en2zh" ? "选择正确的中文意思" : "选择对应的英文单词";
+      g.innerHTML = `
+      <div class="card spell-card">
+        <div class="spell-head">
+          <span class="tag">${q.dir === "en2zh" ? "英文选义" : "看义选词"}</span>
+          <span class="tag">${quiz.idx + 1} / ${total}</span>
+        </div>
+        <div class="spell-body">
+          <p class="hint">${sub}</p>
+          <div class="quiz-prompt">${prompt}</div>
+          <div class="quiz-opts">
+            ${q.options
+              .map(
+                (o, i) =>
+                  `<button class="opt ${
+                    fb
+                      ? i === q.a
+                        ? "correct"
+                        : i === quiz.pick
+                          ? "wrong"
+                          : "locked"
+                      : quiz.pick === i
+                        ? "picked"
+                        : ""
+                  }" data-qopt="${i}" ${fb ? "disabled" : ""}>${"ABCD"[i]}. ${q.dir === "en2zh" ? o.zh : o.w}</button>`,
+              )
+              .join("")}
+          </div>
+          ${
+            fb
+              ? `<div class="spell-fb ${fb === "ok" ? "ok" : "no"}">
+                  ${fb === "ok" ? `✓ 回答正确：<b>${correct.w}</b> ${correct.zh}` : `✗ 正确答案：<b>${correct.w}</b> ${correct.zh}`}
+                </div>`
+              : ""
+          }
+          <div class="spell-actions">
+            <button class="btn small ghost" id="quiz-say">🔊 发音</button>
+            <button class="btn primary" id="quiz-submit">${fb ? (quiz.idx + 1 >= total ? "看结果" : "下一题") : "提交"}</button>
+          </div>
+        </div>
+      </div>
+      <p class="hint center-text">答对 ${quiz.score} 题 · 答错 ${quiz.wrong.length} 题</p>`;
+      let submit = g.querySelector("#quiz-submit");
+      function submitNow() {
+        if (quiz.answered) {
+          quiz.idx += 1;
+          quiz.answered = null;
+          quiz.pick = -1;
+          Quiz();
+          return;
+        }
+        if (quiz.pick < 0) {
+          $t("先选择一个答案");
+          return;
+        }
+        let ok = quiz.pick === q.a;
+        quiz.answered = ok ? "ok" : "no";
+        let st = quizStats();
+        st.total = (Number(st.total) || 0) + 1;
+        if (ok) {
+          quiz.score += 1;
+          st.correct = (Number(st.correct) || 0) + 1;
+          if (l[q.w] && l[q.w].wrong > 0) {
+            l[q.w].wrong = Math.max(0, l[q.w].wrong - 1);
+            if (!l[q.w].wrong) delete l[q.w].wrong;
+            h();
+          }
+        } else {
+          quiz.wrong.push(q.w);
+          let p = l[q.w] || { box: 0, due: "" };
+          p.wrong = (p.wrong || 0) + 1;
+          l[q.w] = p;
+          h();
+        }
+        saveQuizStats(st);
+        Quiz();
+      }
+      submit.addEventListener("click", submitNow);
+      g.querySelectorAll("[data-qopt]").forEach((b) =>
+        b.addEventListener("click", () => {
+          if (quiz.answered) return;
+          quiz.pick = Number(b.getAttribute("data-qopt"));
+          g.querySelectorAll("[data-qopt]").forEach((el) => el.classList.toggle("picked", el === b));
+        }),
+      );
+      g.querySelector("#quiz-say").addEventListener("click", () => z(correct.w));
+    }
+    function quizDone() {
+      let total = quiz.qs.length,
+        ok = quiz.score,
+        bad = quiz.wrong,
+        pct = total ? Math.round((ok / total) * 100) : 0;
+      if (!quiz.counted) {
+        quiz.counted = true;
+        let st = quizStats();
+        st.rounds = (Number(st.rounds) || 0) + 1;
+        saveQuizStats(st);
+      }
+      let st = quizStats();
+      g.innerHTML = `
+      <div class="card center">
+        <div class="big-emoji">${pct >= 80 ? "🎉" : pct >= 50 ? "💪" : "📚"}</div>
+        <h2>测验完成</h2>
+        <div class="stat-row">
+          <span class="chip">得分 ${ok}/${total}</span>
+          <span class="chip">正确率 ${pct}%</span>
+          <span class="chip">累计答对 ${st.correct || 0}/${st.total || 0}</span>
+        </div>
+        ${
+          bad.length
+            ? `<p class="hint">答错的词已进错词本：</p><div class="spell-wrong-list">${bad
+                .map((x) => `<button class="chip" data-say="${x}">${x}</button>`)
+                .join("")}</div>`
+            : '<p class="hint">全部答对，状态不错！</p>'
+        }
+        <div class="row-gap">
+          <button class="btn primary" id="quiz-again">再来一轮</button>
+          <button class="btn" id="quiz-wrongbook">查看错词本</button>
+        </div>
+      </div>`;
+      g.querySelector("#quiz-again").addEventListener("click", () => quizStart());
+      g.querySelector("#quiz-wrongbook").addEventListener("click", () => {
+        w = "wrong";
+        y();
+      });
+      g.querySelectorAll("[data-say]").forEach((b) =>
+        b.addEventListener("click", () => z(b.getAttribute("data-say"))),
+      );
     }
     function limitRow() {
       let cur = dailyNew();
@@ -3477,7 +3836,7 @@ ${i.zh}
     let n = Object.keys(t.data).filter((s) => s.startsWith(ie) && typeof t.data[s] == "string");
     return (n.forEach((s) => e.setItem(s, t.data[s])), n.length);
   }
-  var re = "4.0.0";
+  var re = "4.1.0";
   var dt = new EventTarget(),
     St = [
       { id: "today", init: Ct },
