@@ -1,10 +1,10 @@
 :root {
   color-scheme: light;
-  --primary: #47815f;
+  --primary: #2d6646;
   --primary-soft: #e2efe6;
   --primary-line: #a3c9b1;
-  --on-primary: #22392c;
-  --stamp: #b4562f;
+  --on-primary: #fff8ec;
+  --stamp: #9e431f;
   --stamp-soft: #f7e6da;
   --violet: #8a7864;
   --bg: #f7f1e4;
@@ -20,12 +20,12 @@
   --text: #46382a;
   --text-soft: #5a4a38;
   --text-note: #6d5c48;
-  --muted: #8d7c66;
-  --up: #b4562f;
+  --muted: #6c5b46;
+  --up: #9e431f;
   --up-bg: #f7e6da;
-  --down: #3f7a58;
+  --down: #2b6345;
   --down-bg: #e2efe6;
-  --gold: #b4562f;
+  --gold: #9e431f;
   --info-bg: #f0ead9;
   --info-text: #5a4a38;
   --ok-soft: #e2efe6;
@@ -54,13 +54,13 @@
   --week-2: #b3a181;
   --week-3: #b4562f;
   --ma5: #46382a;
-  --ma10: #8d7c66;
+  --ma10: #6c5b46;
   --ma20: #b9ab8e;
   --tabbar-bg: rgba(255, 253, 244, .95);
   --toast-bg: rgba(70, 56, 42, .95);
   --toast-text: #fff8ec;
   --grad-brand: linear-gradient(160deg, #f9f4e7 0%, #f4ecda 100%);
-  --grad-primary: #47815f;
+  --grad-primary: #2d6646;
   --grad-quote: linear-gradient(150deg, #fdf8ea 0%, #f7efdc 55%, #f0e6cd 100%);
   --shadow-card: 0 1px 2px rgba(93, 64, 35, .05), 0 8px 24px rgba(93, 64, 35, .06);
   --shadow-dialog: 0 24px 60px rgba(60, 42, 24, .28);
@@ -267,6 +267,7 @@ main#view { max-width: 640px; margin: -12px auto 0; padding: 14px 14px 100px; po
 .btn.small { padding: 7px 13px; font-size: 13px; border-radius: 9px; }
 .btn.ghost { background: transparent; color: var(--primary); padding: 4px 0; margin-bottom: 10px; }
 .btn:disabled { opacity: .5; cursor: default; box-shadow: none; }
+.btn.primary:disabled { opacity: 1; background: var(--primary-soft); color: var(--primary); }
 .icon-btn {
   background: var(--chip-bg); border: 0; border-radius: 9px;
   width: 36px; height: 31px; cursor: pointer; font-size: 14px;

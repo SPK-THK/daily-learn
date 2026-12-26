@@ -362,10 +362,6 @@
     function f(r) {
       localStorage.setItem(Nt, JSON.stringify(r));
     }
-    function D() {
-      (localStorage.setItem(`dl.stock.review.${be()}`, "1"),
-        e.dispatchEvent(new CustomEvent("dl:task", { detail: { id: "stock_review" } })));
-    }
     function C() {
       let r = new Date(),
         b = r.getDay();
@@ -1470,7 +1466,7 @@
           return list;
         }
       }
-      async function m(mark = false, force = false) {
+      async function m(force = false) {
         const seq = ++stockSeq;
         let meta = r("#st-meta");
         if (meta) meta.textContent = "刷新中…";
@@ -1495,7 +1491,6 @@
             localStorage.setItem("dl.stock.picks", JSON.stringify(v));
             c = list;
             b();
-            mark && D();
           } catch (e) {
             if (seq !== stockSeq) return;
             let fallback = picksCache ? flattenPicks(picksCache) : [];
@@ -1520,7 +1515,7 @@
           let v = await (await S("/api/quotes?codes=" + encodeURIComponent(s.join(",")))).json();
           if (seq !== stockSeq) return;
           if (v.error) throw new Error(v.error);
-          ((c = v), b(), mark && D());
+          ((c = v), b());
         } catch (o) {
           if (seq !== stockSeq) return;
           let el = r("#st-meta");
@@ -1549,7 +1544,7 @@
         renderIdx();
       }
       refreshStock = () => {
-        m(false);
+        m();
         loadIndex();
       };
       function addCode() {
@@ -1691,7 +1686,7 @@
           b();
         }
       };
-      (r("#st-refresh").addEventListener("click", () => m(true, true)),
+      (r("#st-refresh").addEventListener("click", () => m(true)),
         r("#st-list").addEventListener("click", async (o) => {
           if (o.target.closest(".q-del")) {
             let $ = o.target.getAttribute("data-del");
@@ -1808,10 +1803,10 @@
           });
         })(),
         (L = () => {
-          m(false);
+          m();
           loadIndex();
         }),
-        m(false),
+        m(),
         loadIndex());
     }
     function p() {
