@@ -37,7 +37,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = theme;
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', theme === 'dark' ? '#0a0a0a' : '#111111');
+    ?.setAttribute('content', theme === 'dark' ? '#16110d' : '#f7f1e4');
   const icon = THEME_ICONS[mode];
   const label =
     mode === 'auto' ? '主题：跟随系统（点击切换）' : theme === 'dark' ? '主题：深色（点击切换）' : '主题：浅色（点击切换）';

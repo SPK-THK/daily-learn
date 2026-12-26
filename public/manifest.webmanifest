@@ -6,8 +6,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f4f4f4",
-  "theme_color": "#111111",
+  "background_color": "#f7f1e4",
+  "theme_color": "#f7f1e4",
   "shortcuts": [
     { "name": "今日打卡", "short_name": "今日", "url": "./#today" },
     { "name": "背单词", "short_name": "英语", "url": "./#english" },

@@ -25,25 +25,25 @@
   }
   var jt = [
       {
+        id: "stock_review",
+        icon: "\u{1F3EB}",
+        label: "\u5B66\u4E00\u8282\u80A1\u7968\u8BFE",
+        how: "\u95EF\u5173\u5730\u56FE\u5B66\u4E00\u8282\u5E76\u7B54\u9898",
+        tab: "stock",
+      },
+      {
         id: "english_words",
-        icon: "\u{1F4D6}",
-        label: "\u80CC\u5B8C\u4ECA\u65E5\u5355\u8BCD",
-        how: "\u5728\u300C\u82F1\u8BED\u300D\u9875\u5B8C\u6210\u65B0\u8BCD\u4E0E\u590D\u4E60",
+        icon: "\u{1F0CF}",
+        label: "\u7FFB\u5B8C\u4ECA\u65E5\u5355\u8BCD\u5361",
+        how: "\u6BCF\u5929 5 \u4E2A\u65B0\u8BCD",
         tab: "english",
       },
       {
         id: "english_reading",
-        icon: "\u{1F4F0}",
-        label: "\u8BFB\u5B8C\u4E00\u7BC7\u53CC\u8BED\u77ED\u6587",
-        how: "\u5728\u300C\u82F1\u8BED\u300D\u9875\u6807\u8BB0\u5DF2\u8BFB",
-        tab: "english",
-      },
-      {
-        id: "stock_review",
-        icon: "\u{1F4C8}",
-        label: "\u590D\u76D8\u4ECA\u65E5\u884C\u60C5",
-        how: "\u5728\u300C\u80A1\u7968\u300D\u9875\u5237\u65B0\u4ECA\u65E5\u63A8\u8350",
-        tab: "stock",
+        icon: "\u270D\uFE0F",
+        label: "\u5199\u4E00\u53E5\u8BDD\u590D\u8FF0",
+        how: "\u5199\u4E0B\u4ECA\u5929\u5B66\u5230\u7684\u4E00\u53E5\u8BDD",
+        tab: "today",
       },
     ],
     It = "dl.habit.log",
@@ -72,7 +72,12 @@
     me = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
   async function Ct(t, e) {
     let n = at(localStorage.getItem(It)),
-      s = null;
+      s = null,
+      lessonsTotal = 26;
+    try {
+      let ls = await fetch("/stock/lessons.json").then((x) => x.json());
+      Array.isArray(ls.lessons) && ls.lessons.length && (lessonsTotal = ls.lessons.length);
+    } catch {}
     try {
       let h = (await fetch("/english/content/quotes.json").then((x) => x.json())).quotes || [];
       h.length && (s = h[me() % h.length]);
@@ -90,7 +95,8 @@
       let u = Tt(),
         h = n[u] || (n[u] = {});
       (localStorage.getItem(`dl.english.wordsDone.${u}`) === "1" && (h.english_words = 1),
-        localStorage.getItem(`dl.english.reading.${u}`) && (h.english_reading = 1),
+        (localStorage.getItem(`dl.english.reading.${u}`) || localStorage.getItem(`dl.retell.${u}`)) &&
+          (h.english_reading = 1),
         localStorage.getItem(`dl.stock.review.${u}`) === "1" && (h.stock_review = 1));
     }
     function l() {
@@ -108,8 +114,6 @@
             I = _.filter((p) => M[p]).length;
           return { d: C, count: I, done: I === _.length, today: C === u };
         }),
-        g = L.reduce((f, D) => f + D.count, 0),
-        N = L.filter((f) => f.done).length,
         y = 226,
         q = y * (1 - h.length / _.length);
       let due = 0;
@@ -126,13 +130,24 @@
           wordInfo = `今日队列 ${Math.min(tq.idx || 0, tq.queue.length)}/${tq.queue.length}`;
       } catch {}
       if (!wordInfo && due) wordInfo = `待复习 ${due} 词`;
-      let readCount = 0;
+      let retell = "";
       try {
-        let doneList = JSON.parse(localStorage.getItem("dl.english.readingDone") || "[]");
-        readCount = Array.isArray(doneList) ? doneList.length : 0;
+        retell = localStorage.getItem(`dl.retell.${u}`) || "";
       } catch {}
+      let lessonsDone = 0;
+      try {
+        let ld = at(localStorage.getItem("dl.stock.lessonsDone"));
+        lessonsDone = Object.keys(ld).filter((k2) => ld[k2]).length;
+      } catch {}
+      let stampTotal = 0;
+      try {
+        stampTotal = Object.keys(n).filter((k2) => et(n, _, k2)).length;
+      } catch {}
+      let d1 = n[u] && n[u].stock_review,
+        d2 = n[u] && n[u].english_words,
+        d3 = n[u] && n[u].english_reading;
       t.innerHTML = `
-      <div class="card streak-card">
+      <div class="card streak-card has-tape">
         <div class="streak-row">
           <div class="ring-wrap">
             <svg class="ring" viewBox="0 0 84 84">
@@ -143,83 +158,70 @@
             <div class="ring-label"><b>${h.length}</b>/${_.length}</div>
           </div>
           <div class="streak-info">
-            <p class="hint">\u8FDE\u7EED\u5168\u90E8\u5B8C\u6210</p>
-            <div class="streak-num">\u{1F525} ${x} <small>\u5929</small></div>
-            <p class="hint">${et(n, _, u) ? "\u4ECA\u65E5\u6253\u5361\u5B8C\u6210 \u{1F389}" : `\u8FD8\u5DEE ${_.length - h.length} \u9879\u5B8C\u6210\u6253\u5361`}</p>
+            <p class="hint">连续盖章</p>
+            <div class="streak-num">${x} <small>天</small></div>
+            <p class="hint">${et(n, _, u) ? "今日印章已到手 🎉" : `还差 ${_.length - h.length} 件事集齐今日印章`}</p>
           </div>
         </div>
         <div class="week-strip">
           ${L.map((f) => `<div class="wd ${f.done ? "done" : ""} ${f.today ? "today" : ""}" title="${f.d}">${Number(f.d.slice(8))}<i></i></div>`).join("")}
         </div>
       </div>
-      <div class="card tasks-card">
-        <h2 class="card-title">\u4ECA\u65E5\u4EFB\u52A1</h2>
-        ${jt
-          .map((f) => {
-            let D = n[u] && n[u][f.id];
-            return `
-            <div class="habit-task ${D ? "done" : ""}" ${D ? "" : `data-goto="${f.tab}" role="button" tabindex="0"`}>
-              <span class="dot ${D ? "done" : ""}">${D ? "\u2713" : ""}</span>
-              <div class="task-text"><b>${f.icon} ${f.label}</b><span class="hint">${
-                f.id === "english_words"
-                  ? D
-                    ? "今日单词已完成"
-                    : `${f.how}${wordInfo ? " · " + wordInfo : ""}`
-                  : f.id === "english_reading"
-                    ? D
-                      ? `今日已读 · 累计 ${readCount} 篇`
-                      : `${f.how}${readCount ? ` · 累计 ${readCount} 篇` : ""}`
-                    : f.how
-              }</span></div>
-              <span class="tag ${D ? "done" : ""}">${D ? "\u5DF2\u5B8C\u6210" : "\u5F85\u5B8C\u6210"}</span>
-              ${D ? "" : '<span class="task-chevron" aria-hidden="true">\u203A</span>'}
-            </div>`;
-          })
-          .join("")}
+      <div class="card tasks-card has-tape">
+        <h2 class="card-title">今日三件事</h2>
+        <div class="habit-task ${d1 ? "done" : ""}" data-goto="stock" role="button" tabindex="0">
+          <span class="dot ${d1 ? "done" : ""}">${d1 ? "✓" : ""}</span>
+          <div class="task-text"><b>🏫 学一节股票课</b><span class="hint">${d1 ? "今日课程章已盖" : `闯关地图学一节并答题 · 已学 ${lessonsDone}/${lessonsTotal} 节`}</span></div>
+          <span class="tag ${d1 ? "done" : ""}">${d1 ? "已盖章" : "待完成"}</span>
+          <span class="task-chevron" aria-hidden="true">›</span>
+        </div>
+        <div class="habit-task ${d2 ? "done" : ""}" data-goto="english" role="button" tabindex="0">
+          <span class="dot ${d2 ? "done" : ""}">${d2 ? "✓" : ""}</span>
+          <div class="task-text"><b>🃏 翻完今日单词卡</b><span class="hint">${d2 ? "今日单词已完成" : `每天 5 个新词${wordInfo ? " · " + wordInfo : ""}`}</span></div>
+          <span class="tag ${d2 ? "done" : ""}">${d2 ? "已盖章" : "待完成"}</span>
+          <span class="task-chevron" aria-hidden="true">›</span>
+        </div>
+        <div class="habit-task retell-task ${d3 ? "done" : ""}">
+          <span class="dot ${d3 ? "done" : ""}">${d3 ? "✓" : ""}</span>
+          <div class="task-text">
+            <b>✍️ 写一句话复述</b>
+            <div class="retell-box">
+              <textarea id="retell-input" rows="2" maxlength="200" placeholder="用一句话写下今天学到的东西…">${j(retell)}</textarea>
+              <div class="row-gap retell-actions">
+                <button type="button" class="btn small primary" id="retell-save" ${d3 ? "disabled" : ""}>${d3 ? "已盖章 ✓" : "保存并盖章"}</button>
+              </div>
+              ${retell && d3 ? `<p class="hint retell-saved">${j(retell)}</p>` : ""}
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="card tips-card">
-        <h2 class="card-title">\u5C0F\u8D34\u58EB</h2>
-        ${fe
-          .map(
-            (f) => `
-          <div class="tip-row">
-            <span class="tip-ico ${f.tone}">${f.icon}</span>
-            <div><b>${f.title}</b><span class="hint">${f.desc}</span></div>
-          </div>`,
-          )
-          .join("")}
-      </div>
-      <div class="card week-card">
+      <div class="card stamps-mini has-tape">
         <div class="row-between">
-          <h2 class="card-title">\u672C\u5468\u8282\u594F</h2>
-          <button class="btn small ghost week-more" data-stats>\u5B8C\u6574\u7EDF\u8BA1 \u203A</button>
+          <h2 class="card-title">印章册</h2>
+          <button class="btn small ghost week-more" data-stats>全部印章 ›</button>
         </div>
-        <div class="week-bars">
-          ${L.map((f) => {
-            let D = "\u65E5\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D"[
-              new Date(f.d + "T00:00:00").getDay()
-            ];
-            return `<div class="week-bar ${f.today ? "today" : ""}" title="${f.d} \xB7 \u5B8C\u6210 ${f.count}/3">
-              <div class="week-track"><i class="week-fill lv-${f.count}" style="height:${(f.count / _.length) * 100}%"></i></div>
-              <span>${D}</span>
-            </div>`;
-          }).join("")}
-        </div>
-        <p class="hint">\u672C\u5468\u5B8C\u6210 ${g}/${7 * _.length} \u9879 \xB7 ${N}/7 \u5929\u5168\u52E4</p>
+        <p class="hint">已收集 <b>${stampTotal}</b> 枚 · 三件事全做完，当天就能盖上一枚陶土红印章。</p>
       </div>
-      ${
-        s
-          ? `
-      <div class="card today-quote">
-        <div class="today-quote-mark" aria-hidden="true">\u201C</div>
-        <p class="today-quote-en">${s.en}</p>
-        <p class="today-quote-zh">${s.zh}</p>
-        <p class="hint">\u2014\u2014 ${s.who}</p>
-      </div>`
-          : ""
-      }
-      <p class="hint footnote">\u4E09\u9879\u5168\u90E8\u5B8C\u6210\u5373\u89C6\u4E3A\u5F53\u65E5\u6253\u5361\u6210\u529F\uFF1B\u70B9\u51FB\u5F85\u5B8C\u6210\u4EFB\u52A1\u53EF\u76F4\u63A5\u8DF3\u8F6C\u3002</p>
+      <p class="hint footnote">三件事全部完成即盖当日章；「写一句话复述」保存后即盖章，读双语短文标记已读同样计入这一章。</p>
     `;
+      let retellInput = t.querySelector("#retell-input"),
+        retellSave = t.querySelector("#retell-save");
+      retellSave &&
+        retellSave.addEventListener("click", () => {
+          let val = (retellInput.value || "").trim();
+          if (!val) {
+            $t("先写一句话再盖章");
+            retellInput.focus();
+            return;
+          }
+          localStorage.setItem(`dl.retell.${u}`, val);
+          e.dispatchEvent(new CustomEvent("dl:task", { detail: { id: "english_reading" } }));
+        });
+      retellInput &&
+        !d3 &&
+        retellInput.addEventListener("input", () => {
+          if (retellSave) retellSave.disabled = false;
+        });
     }
     function w(u) {
       let h = u.closest(".habit-task[data-goto]");
@@ -464,8 +466,8 @@
       </div>
       <p class="hint footnote">${
         isPicks
-          ? "今日推荐每天更新；手动刷新一次行情，即完成「复盘今日行情」打卡。"
-          : "点击任意一行展开行情，工具栏可切换周期、均线、类型、成交量并画趋势线 / 水平线；当日手动刷新一次行情，即完成「复盘今日行情」打卡。"
+          ? "今日推荐每天更新；今日打卡去「入门教程」闯关地图学一节课并答题盖章。"
+          : "点击任意一行展开行情，工具栏可切换周期、均线、指标并画趋势线 / 水平线；今日打卡去「入门教程」闯关地图学一节课并答题盖章。"
       }</p>
     `;
       let r = (o) => g.querySelector(o);
@@ -1817,57 +1819,59 @@
       let r = q(),
         b = n.filter((m) => r[m.id]).length,
         k = n.find((m) => !r[m.id]),
-        S = ["\u5168\u90E8", ...new Set(n.map((m) => m.category).filter(Boolean))],
-        T = w === "\u5168\u90E8" ? n : n.filter((m) => m.category === w);
-      ((g.innerHTML = `
-      <div class="card lesson-list">
+        S = ["全部", ...new Set(n.map((m) => m.category).filter(Boolean))],
+        T = w === "全部" ? n : n.filter((m) => m.category === w);
+      g.innerHTML = `
+      <div class="card map-card has-tape">
         <div class="row-between">
-          <h2 class="card-title">\u80A1\u7968\u5165\u95E8 \xB7 \u96F6\u57FA\u7840 ${n.length} \u8BFE</h2>
-          <span class="tag ${b === n.length ? "done" : ""}">${b}/${n.length} \u5DF2\u5B66</span>
+          <h2 class="card-title">股票入门 · 闯关地图</h2>
+          <span class="tag ${b === n.length ? "done" : ""}">${b}/${n.length} 已盖章</span>
         </div>
         <div class="progress-track"><div class="progress-fill" style="width:${(b / n.length) * 100}%"></div></div>
-        <p class="hint lesson-intro">\u6BCF\u8BFE\u7EA6 3-5 \u5206\u949F\uFF1A\u6B63\u6587 \u2192 \u8981\u70B9 \u2192 \u5C0F\u6D4B\u9A8C\u3002${k ? "\u5EFA\u8BAE\u4ECE\u300C\u7EE7\u7EED\u5B66\u300D\u5F00\u59CB\u3002" : "\u5168\u90E8\u5B66\u5B8C\uFF0C\u6BD5\u4E1A\uFF01\u{1F393}"}</p>
+        <p class="hint lesson-intro">沿地图逐关前进：正文 → 要点 → 小测验，答完即盖章。${k ? "标着「当前关」的就是下一站，从它继续。" : "全部通关，毕业！🎓"}</p>
         <div class="lesson-filters">
           ${S.map(
             (m) => `
             <button class="filter-chip ${m === w ? "active" : ""}" data-cat="${m}">
-              ${m}<em>${m === "\u5168\u90E8" ? n.length : n.filter((o) => o.category === m).length}</em>
+              ${m}<em>${m === "全部" ? n.length : n.filter((o) => o.category === m).length}</em>
             </button>`,
           ).join("")}
         </div>
-        ${T.map(
-          (m) => `
-          <div class="lesson-item" data-lesson="${m.id}">
-            <div class="lesson-row">
-              <span class="num ${r[m.id] ? "done" : ""}">${r[m.id] ? "\u2713" : n.indexOf(m) + 1}</span>
-              <div class="lesson-text">
-                <b>${m.title}</b>
-                <span class="hint">${m.category} \xB7 \u7EA6 ${m.minutes} \u5206\u949F \xB7 ${m.quiz.length} \u9898\u5C0F\u6D4B\u9A8C</span>
-              </div>
-              <span class="tag ${m === k ? "rec" : r[m.id] ? "done" : ""}">${m === k ? "\u7EE7\u7EED\u5B66" : r[m.id] ? "\u5DF2\u5B66\u5B8C" : "\u672A\u5B66"}</span>
-            </div>
-          </div>`,
-        ).join("")}
-        ${T.length ? "" : '<p class="hint center-text">\u8BE5\u5206\u7C7B\u6682\u65E0\u8BFE\u7A0B</p>'}
+        <div class="map-path">
+          ${T.map(
+            (m, i2) => {
+              let done = !!r[m.id],
+                cur = m === k,
+                num = n.indexOf(m) + 1;
+              return `
+            <button class="map-node ${done ? "stamped" : ""} ${cur ? "current" : ""} ${i2 % 2 ? "alt" : ""}" data-lesson="${m.id}" type="button">
+              <span class="map-num">${done ? "✓" : num}</span>
+              <span class="map-text"><b>${m.title}</b><span class="hint">${m.category} · 约 ${m.minutes} 分钟 · ${m.quiz.length} 题</span></span>
+              <span class="map-state">${done ? '<span class="seal seal-sm"><i>章</i></span>' : cur ? '<em class="map-cur">当前关</em>' : ""}</span>
+            </button>`;
+            },
+          ).join("")}
+          ${T.length ? "" : '<p class="hint center-text">该分类暂无关卡</p>'}
+        </div>
       </div>
-    `),
-        g.querySelectorAll(".filter-chip").forEach((m) =>
-          m.addEventListener("click", () => {
-            ((w = m.getAttribute("data-cat")), p());
-          }),
-        ),
-        g.querySelectorAll(".lesson-item").forEach((m) =>
-          m.addEventListener("click", () => {
-            ((a = m.getAttribute("data-lesson")), (u = {}), p());
-          }),
-        ));
+    `;
+      g.querySelectorAll(".filter-chip").forEach((m) =>
+        m.addEventListener("click", () => {
+          ((w = m.getAttribute("data-cat")), p());
+        }),
+      );
+      g.querySelectorAll(".map-node").forEach((m) =>
+        m.addEventListener("click", () => {
+          ((a = m.getAttribute("data-lesson")), (u = {}), p());
+        }),
+      );
     }
     function i() {
       let r = n.find((S) => S.id === a),
         k = !!q()[r.id];
       ((g.innerHTML = `
       <div class="card">
-        <button class="btn small ghost" id="ls-back">\u2190 \u8FD4\u56DE\u8BFE\u7A0B\u5217\u8868</button>
+        <button class="btn small ghost" id="ls-back">\u2190 \u8FD4\u56DE\u95EF\u5173\u5730\u56FE</button>
         <h2 class="lesson-title">${r.title}</h2>
         <p class="hint">\u7B2C ${n.indexOf(r) + 1} \u8BFE \xB7 \u7EA6 ${r.minutes} \u5206\u949F</p>
         ${r.sections.map((S) => `<div class="lesson-sec"><h4>${S.h}</h4><p>${S.p}</p></div>`).join("")}
@@ -1881,7 +1885,7 @@
         ${r.quiz.map((S, T) => d(S, T)).join("")}
       </div>
       <div class="card center finish-card">
-        <button class="btn primary" id="ls-done" ${k ? "disabled" : ""}>${k ? "\u672C\u8BFE\u5DF2\u5B66\u5B8C \u2713" : "\u6807\u8BB0\u5B66\u5B8C\u8FD9\u8BFE"}</button>
+        <button class="btn primary" id="ls-done" ${k ? "disabled" : ""}>${k ? "\u672C\u5173\u5DF2\u76D6\u7AE0 \u2713" : "\u76D6\u7AE0 \u00B7 \u6807\u8BB0\u5B66\u5B8C\u8FD9\u8BFE"}</button>
       </div>
     `),
         g.querySelector("#ls-back").addEventListener("click", () => {
@@ -1889,7 +1893,13 @@
         }),
         g.querySelector("#ls-done").addEventListener("click", () => {
           let S = q();
-          ((S[r.id] = 1), f(S), (a = null), p());
+          if (!S[r.id]) {
+            S[r.id] = 1;
+            f(S);
+            localStorage.setItem(`dl.stock.review.${be()}`, "1");
+            e.dispatchEvent(new CustomEvent("dl:task", { detail: { id: "stock_review" } }));
+          }
+          ((a = null), p());
         }),
         g.querySelectorAll(".opt").forEach((S) =>
           S.addEventListener("click", () => {
@@ -1957,7 +1967,7 @@
   }
   var Pt = "dl.english.progress",
     Ft = "dl.english.today",
-    ye = 10,
+    ye = 5,
     dailyNew = () => {
       let v = Number(localStorage.getItem("dl.english.dailyNew"));
       return v === 5 || v === 10 || v === 15 || v === 20 ? v : ye;
@@ -3701,7 +3711,12 @@ ${i.zh}
         x = a.bankTotal ? Math.round((a.learned / a.bankTotal) * 100) : 0,
         L = a.boxes.slice(1),
         g = Math.max(...L, 1),
-        N = a.totalDays === 0 && a.learned === 0;
+        N = a.totalDays === 0 && a.learned === 0,
+        logObj = X(localStorage.getItem("dl.habit.log")),
+        stampDays = Object.keys(logObj)
+          .filter((d2) => K(logObj, se, d2))
+          .sort(),
+        stampRecent = stampDays.slice(-24).reverse();
       t.innerHTML = `
       <div class="card stats-hero">
         <div class="row-between">
@@ -3753,6 +3768,24 @@ ${i.zh}
           <span class="hint">\u591A</span>
           <span class="hint legend-note">\u6BCF\u683C\u4E00\u5929\uFF0C\u989C\u8272\u8D8A\u6DF1\u5B8C\u6210\u4EFB\u52A1\u8D8A\u591A</span>
         </div>
+      </div>
+
+      <div class="card stamp-card has-tape">
+        <div class="row-between">
+          <h2 class="card-title">印章册</h2>
+          <span class="hint">连续 ${a.currentStreak} 天</span>
+        </div>
+        <p class="hint stamp-total">已收集 <b>${stampDays.length}</b> 枚日期印章 · 三件事全部完成的那天，就会在这里盖上一枚。</p>
+        ${
+          stampDays.length
+            ? `<div class="seal-grid">${stampRecent
+                .map(
+                  (d2) =>
+                    `<span class="seal" title="${d2}"><i>${Number(d2.slice(8))}</i><em>${Number(d2.slice(5, 7))} 月</em></span>`,
+                )
+                .join("")}</div>`
+            : '<p class="hint">还没有印章，去「今日」完成三件事，收集第一枚。</p>'
+        }
       </div>
 
       <div class="card vocab-card">
@@ -3836,7 +3869,7 @@ ${i.zh}
     let n = Object.keys(t.data).filter((s) => s.startsWith(ie) && typeof t.data[s] == "string");
     return (n.forEach((s) => e.setItem(s, t.data[s])), n.length);
   }
-  var re = "4.1.0";
+  var re = "4.2.0";
   var dt = new EventTarget(),
     St = [
       { id: "today", init: Ct },
